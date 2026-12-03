@@ -9,6 +9,8 @@ import com.debatetimer.domain.customize.CustomizeTable;
 import com.debatetimer.domain.member.FeatureFlag;
 import com.debatetimer.domain.member.Language;
 import com.debatetimer.domain.member.Member;
+import com.debatetimer.domain.member.TimerControl;
+import com.debatetimer.domain.member.TimerControlLayout;
 import com.debatetimer.dto.member.MemberCreateRequest;
 import com.debatetimer.dto.member.MemberInfo;
 import com.debatetimer.dto.member.MemberSettingsResponse;
@@ -16,6 +18,7 @@ import com.debatetimer.dto.member.MemberSettingsUpdateRequest;
 import com.debatetimer.dto.member.OAuthToken;
 import com.debatetimer.dto.member.MemberFeatureFlagsResponse;
 import com.debatetimer.dto.member.TableResponses;
+import com.debatetimer.dto.member.TimerControlResponse;
 import com.debatetimer.entity.customize.CustomizeTableEntity;
 import com.debatetimer.exception.ErrorResponse;
 import com.debatetimer.exception.errorcode.ClientErrorCode;
@@ -113,7 +116,8 @@ class MemberControllerTest extends BaseControllerTest {
                     .then().statusCode(200)
                     .extract().as(MemberSettingsResponse.class);
 
-            assertThat(response).isEqualTo(new MemberSettingsResponse(Language.KO_KR, new BigDecimal("0.5")));
+            assertThat(response).isEqualTo(new MemberSettingsResponse(Language.KO_KR, new BigDecimal("0.5"),
+                    new TimerControlResponse(TimerControl.defaults())));
         }
 
         @Test
@@ -143,7 +147,7 @@ class MemberControllerTest extends BaseControllerTest {
         @Test
         void 회원의_설정을_변경한다() {
             Member bito = memberGenerator.generate("bito@gmail.com");
-            MemberSettingsUpdateRequest request = new MemberSettingsUpdateRequest(Language.US_EN, 0.3);
+            MemberSettingsUpdateRequest request = new MemberSettingsUpdateRequest(Language.US_EN, 0.3, null);
 
             MemberSettingsResponse response = given()
                     .contentType(ContentType.JSON)
@@ -153,7 +157,8 @@ class MemberControllerTest extends BaseControllerTest {
                     .then().statusCode(200)
                     .extract().as(MemberSettingsResponse.class);
 
-            assertThat(response).isEqualTo(new MemberSettingsResponse(Language.US_EN, new BigDecimal("0.3")));
+            assertThat(response).isEqualTo(new MemberSettingsResponse(Language.US_EN, new BigDecimal("0.3"),
+                    new TimerControlResponse(TimerControl.defaults())));
         }
 
         @Test
@@ -210,7 +215,7 @@ class MemberControllerTest extends BaseControllerTest {
         @ValueSource(doubles = {-0.1, 1.1})
         void 음량이_범위를_벗어나면_400_에러를_반환한다(double volume) {
             Member bito = memberGenerator.generate("bito@gmail.com");
-            MemberSettingsUpdateRequest request = new MemberSettingsUpdateRequest(null, volume);
+            MemberSettingsUpdateRequest request = new MemberSettingsUpdateRequest(null, volume, null);
 
             ErrorResponse errorResponse = given()
                     .contentType(ContentType.JSON)
@@ -239,10 +244,73 @@ class MemberControllerTest extends BaseControllerTest {
         }
 
         @Test
+        void 타이머_조작부_설정_일부만_변경한다() {
+            Member bito = memberGenerator.generate("bito@gmail.com");
+
+            MemberSettingsResponse response = given()
+                    .contentType(ContentType.JSON)
+                    .headers(headerGenerator.generateAccessTokenHeader(bito))
+                    .body(Map.of("timerControl", Map.of("autoHide", true)))
+                    .when().patch("/api/member/settings")
+                    .then().statusCode(200)
+                    .extract().as(MemberSettingsResponse.class);
+
+            assertThat(response.timerControl()).isEqualTo(new TimerControlResponse(TimerControlLayout.DOCK, true, 3));
+        }
+
+        @Test
+        void 타이머_조작부_설정이_비어_있으면_400_에러를_반환한다() {
+            Member bito = memberGenerator.generate("bito@gmail.com");
+
+            ErrorResponse errorResponse = given()
+                    .contentType(ContentType.JSON)
+                    .headers(headerGenerator.generateAccessTokenHeader(bito))
+                    .body(Map.of("timerControl", Map.of()))
+                    .when().patch("/api/member/settings")
+                    .then().statusCode(400)
+                    .extract().as(ErrorResponse.class);
+
+            assertThat(errorResponse.message()).isEqualTo(ClientErrorCode.EMPTY_MEMBER_SETTINGS.getMessage());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"classic", "FLOATING"})
+        void 지원하지_않는_레이아웃이면_400_에러를_반환한다(String layout) {
+            Member bito = memberGenerator.generate("bito@gmail.com");
+
+            ErrorResponse errorResponse = given()
+                    .contentType(ContentType.JSON)
+                    .headers(headerGenerator.generateAccessTokenHeader(bito))
+                    .body(Map.of("timerControl", Map.of("layout", layout)))
+                    .when().patch("/api/member/settings")
+                    .then().statusCode(400)
+                    .extract().as(ErrorResponse.class);
+
+            assertThat(errorResponse.message()).isEqualTo(ClientErrorCode.MESSAGE_NOT_READABLE.getMessage());
+        }
+
+        @ParameterizedTest
+        @ValueSource(doubles = {0, 6, 3.5})
+        void 지연_시간이_범위를_벗어나거나_정수가_아니면_400_에러를_반환한다(double hideDelay) {
+            Member bito = memberGenerator.generate("bito@gmail.com");
+
+            ErrorResponse errorResponse = given()
+                    .contentType(ContentType.JSON)
+                    .headers(headerGenerator.generateAccessTokenHeader(bito))
+                    .body(Map.of("timerControl", Map.of("hideDelay", hideDelay)))
+                    .when().patch("/api/member/settings")
+                    .then().statusCode(400)
+                    .extract().as(ErrorResponse.class);
+
+            assertThat(errorResponse.message())
+                    .isEqualTo(ClientErrorCode.INVALID_TIMER_CONTROL_HIDE_DELAY.getMessage());
+        }
+
+        @Test
         void 로그인하지_않으면_변경할_수_없다() {
             given()
                     .contentType(ContentType.JSON)
-                    .body(new MemberSettingsUpdateRequest(Language.US_EN, 0.3))
+                    .body(new MemberSettingsUpdateRequest(Language.US_EN, 0.3, null))
                     .when().patch("/api/member/settings")
                     .then().statusCode(401);
         }

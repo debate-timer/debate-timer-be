@@ -47,7 +47,7 @@ public class MemberService {
     @Transactional
     public MemberSettingsResponse updateSettings(long memberId, MemberSettingsUpdateRequest request) {
         Member member = memberRepository.getById(memberId);
-        member.updateSettings(request.language(), request.volume());
+        member.updateSettings(request.language(), request.volume(), request.toTimerControlUpdate());
         return new MemberSettingsResponse(member.getSettings());
     }
 

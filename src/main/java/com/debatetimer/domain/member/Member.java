@@ -49,7 +49,7 @@ public class Member extends BaseTimeEntity {
         return this.email.equals(email);
     }
 
-    public void updateSettings(Language language, Double volume) {
-        this.settings = settings.update(language, volume);
+    public void updateSettings(Language language, Double volume, TimerControlUpdate timerControlUpdate) {
+        this.settings = settings.update(language, volume, timerControlUpdate);
     }
 }
