@@ -37,10 +37,11 @@ public class OrganizationTemplateEntity extends BaseTimeEntity {
     private OrganizationEntity organization;
 
     @NotBlank
+    @Column(length = OrganizationTemplate.MAX_NAME_LENGTH)
     private String name;
 
     @NotBlank
-    @Column(length = 8191)
+    @Column(length = OrganizationTemplate.MAX_DATA_LENGTH)
     private String data;
 
     @NotNull

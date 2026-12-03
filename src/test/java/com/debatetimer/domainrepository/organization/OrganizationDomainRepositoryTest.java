@@ -10,6 +10,7 @@ import com.debatetimer.domain.organization.OrganizationCategory;
 import com.debatetimer.domain.organization.OrganizationTemplate;
 import com.debatetimer.domainrepository.BaseDomainRepositoryTest;
 import com.debatetimer.entity.organization.OrganizationEntity;
+import com.debatetimer.entity.organization.OrganizationTemplateEntity;
 import com.debatetimer.exception.custom.DTClientErrorException;
 import com.debatetimer.exception.errorcode.ClientErrorCode;
 import java.util.List;
@@ -165,6 +166,97 @@ class OrganizationDomainRepositoryTest extends BaseDomainRepositoryTest {
             OrganizationTemplate template = new OrganizationTemplate("template", "data");
 
             assertThatThrownBy(() -> organizationDomainRepository.createTemplate(999L, template))
+                    .isInstanceOf(DTClientErrorException.class)
+                    .hasMessage(ClientErrorCode.ORGANIZATION_NOT_FOUND.getMessage());
+        }
+    }
+
+    @Nested
+    class UpdateTemplate {
+
+        @Test
+        void 템플릿의_이름과_데이터를_수정한다() {
+            OrganizationEntity organization = organizationEntityGenerator.generate("단체", "소속");
+            OrganizationTemplateEntity template = organizationTemplateEntityGenerator.generate(organization, "템플릿");
+
+            organizationDomainRepository.updateTemplate(organization.getId(), template.getId(),
+                    new OrganizationTemplate("새 이름", "새 데이터"));
+
+            List<OrganizationTemplate> templates = organizationDomainRepository.findAll().get(0).getTemplates();
+            assertThat(templates).singleElement().satisfies(updated -> assertAll(
+                    () -> assertThat(updated.getId()).isEqualTo(template.getId()),
+                    () -> assertThat(updated.getName()).isEqualTo("새 이름"),
+                    () -> assertThat(updated.getData()).isEqualTo("새 데이터")
+            ));
+        }
+
+        @Test
+        void 다른_단체의_템플릿은_그대로_유지된다() {
+            OrganizationEntity organization = organizationEntityGenerator.generate("단체", "소속");
+            OrganizationEntity other = organizationEntityGenerator.generate("다른 단체", "소속");
+            OrganizationTemplateEntity template = organizationTemplateEntityGenerator.generate(organization, "템플릿");
+
+            assertThatThrownBy(() -> organizationDomainRepository.updateTemplate(other.getId(), template.getId(),
+                    new OrganizationTemplate("새 이름", "새 데이터")))
+                    .isInstanceOf(DTClientErrorException.class)
+                    .hasMessage(ClientErrorCode.ORGANIZATION_TEMPLATE_NOT_FOUND.getMessage());
+            assertThat(organizationDomainRepository.findAll().get(0).getTemplates())
+                    .extracting(OrganizationTemplate::getName).containsExactly("템플릿");
+        }
+    }
+
+    @Nested
+    class DeleteTemplate {
+
+        @Test
+        void 대상_템플릿만_삭제한다() {
+            OrganizationEntity organization = organizationEntityGenerator.generate("단체", "소속");
+            OrganizationTemplateEntity template = organizationTemplateEntityGenerator.generate(organization, "템플릿1");
+            OrganizationTemplateEntity remaining = organizationTemplateEntityGenerator.generate(organization, "템플릿2");
+
+            organizationDomainRepository.deleteTemplate(organization.getId(), template.getId());
+
+            assertThat(organizationDomainRepository.findAll().get(0).getTemplates())
+                    .extracting(OrganizationTemplate::getId).containsExactly(remaining.getId());
+        }
+
+        @Test
+        void 다른_단체의_템플릿은_삭제되지_않는다() {
+            OrganizationEntity organization = organizationEntityGenerator.generate("단체", "소속");
+            OrganizationEntity other = organizationEntityGenerator.generate("다른 단체", "소속");
+            OrganizationTemplateEntity template = organizationTemplateEntityGenerator.generate(organization, "템플릿");
+
+            assertThatThrownBy(() -> organizationDomainRepository.deleteTemplate(other.getId(), template.getId()))
+                    .isInstanceOf(DTClientErrorException.class)
+                    .hasMessage(ClientErrorCode.ORGANIZATION_TEMPLATE_NOT_FOUND.getMessage());
+            assertThat(organizationDomainRepository.findAll().get(0).getTemplates())
+                    .extracting(OrganizationTemplate::getId).containsExactly(template.getId());
+        }
+    }
+
+    @Nested
+    class DeleteOrganization {
+
+        @Test
+        void 단체와_단체의_템플릿을_함께_삭제한다() {
+            OrganizationEntity organization = organizationEntityGenerator.generate("단체", "소속");
+            OrganizationEntity remaining = organizationEntityGenerator.generate("남는 단체", "소속");
+            organizationTemplateEntityGenerator.generate(organization, "템플릿1");
+            organizationTemplateEntityGenerator.generate(organization, "템플릿2");
+            OrganizationTemplateEntity remainingTemplate = organizationTemplateEntityGenerator.generate(remaining, "템플릿");
+
+            organizationDomainRepository.delete(organization.getId());
+
+            assertThat(organizationDomainRepository.findAll()).singleElement().satisfies(saved -> assertAll(
+                    () -> assertThat(saved.getId()).isEqualTo(remaining.getId()),
+                    () -> assertThat(saved.getTemplates())
+                            .extracting(OrganizationTemplate::getId).containsExactly(remainingTemplate.getId())
+            ));
+        }
+
+        @Test
+        void 단체가_없으면_삭제할_수_없다() {
+            assertThatThrownBy(() -> organizationDomainRepository.delete(999L))
                     .isInstanceOf(DTClientErrorException.class)
                     .hasMessage(ClientErrorCode.ORGANIZATION_NOT_FOUND.getMessage());
         }

@@ -5,10 +5,10 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 public record OrganizationTemplateCreateRequest(
-        @NotBlank @Size(max = 255)
+        @NotBlank @Size(max = OrganizationTemplate.MAX_NAME_LENGTH)
         String name,
 
-        @NotBlank @Size(max = 8191)
+        @NotBlank @Size(max = OrganizationTemplate.MAX_DATA_LENGTH)
         String data
 ) {
 

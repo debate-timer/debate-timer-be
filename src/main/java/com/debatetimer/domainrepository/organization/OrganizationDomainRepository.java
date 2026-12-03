@@ -93,4 +93,30 @@ public class OrganizationDomainRepository {
                 .orElseThrow(() -> new DTClientErrorException(ClientErrorCode.ORGANIZATION_NOT_FOUND));
         return new OrganizationTemplate(templateId, template.getName(), template.getData());
     }
+
+    @Transactional
+    public OrganizationTemplate updateTemplate(long organizationId, long templateId, OrganizationTemplate template) {
+        int updated = organizationTemplateRepository.update(organizationId, templateId, template.getName(),
+                template.getData(), LocalDateTime.now());
+        if (updated == 0) {
+            throw new DTClientErrorException(ClientErrorCode.ORGANIZATION_TEMPLATE_NOT_FOUND);
+        }
+        return new OrganizationTemplate(templateId, template.getName(), template.getData());
+    }
+
+    @Transactional
+    public void deleteTemplate(long organizationId, long templateId) {
+        if (organizationTemplateRepository.deleteByOrganizationIdAndId(organizationId, templateId) == 0) {
+            throw new DTClientErrorException(ClientErrorCode.ORGANIZATION_TEMPLATE_NOT_FOUND);
+        }
+    }
+
+    @Transactional
+    public void delete(long organizationId) {
+        // 템플릿이 단체를 외래 키로 참조하므로 템플릿을 먼저 일괄 삭제한다
+        organizationTemplateRepository.deleteAllByOrganizationId(organizationId);
+        if (organizationRepository.deleteById(organizationId) == 0) {
+            throw new DTClientErrorException(ClientErrorCode.ORGANIZATION_NOT_FOUND);
+        }
+    }
 }
