@@ -115,7 +115,7 @@ public class MemberDocumentTest extends BaseDocumentTest {
                         로그인한 회원의 언어 · 음량 · 타이머 조작부 설정을 조회합니다. 접속 · 로그인 시 1회 조회합니다.
                         저장된 설정이 없는 회원은 기본값을 응답합니다. 비회원은 브라우저 저장소를 사용하므로 호출하지 않습니다.
                         - 신규 회원 기본값 : `ko` 또는 `en`(Accept-Language) / 0.5 / `DOCK`, 자동 숨김 꺼짐, 3초
-                        - 기존 회원 마이그레이션 값 : `ko` / 0.5 / `CLASSIC`, 자동 숨김 꺼짐, 3초
+                        - 기존 회원 마이그레이션 값 : `timerControl` 만 `CLASSIC`, 자동 숨김 꺼짐, 3초로 채웁니다. 언어 · 음량은 기존 저장값을 유지합니다.
                         - `timerControl` 과 하위 필드는 `layout` 이 `CLASSIC` 이어도 null 로 응답하지 않습니다.
                         """)
                 .requestHeader(
