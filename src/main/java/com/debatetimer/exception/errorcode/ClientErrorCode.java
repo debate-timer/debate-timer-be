@@ -5,6 +5,7 @@ import com.debatetimer.domain.customize.Bell;
 import com.debatetimer.domain.customize.TableName;
 import com.debatetimer.domain.customize.TeamName;
 import com.debatetimer.domain.member.MemberSettings;
+import com.debatetimer.domain.member.TimerControl;
 import com.debatetimer.domain.organization.OrganizationIcon;
 import com.debatetimer.domain.stats.StatPeriod;
 import com.debatetimer.entity.customize.CustomizeTimeBoxEntity;
@@ -86,6 +87,8 @@ public enum ClientErrorCode implements ResponseErrorCode {
     EMPTY_MEMBER_SETTINGS(HttpStatus.BAD_REQUEST, "변경할 설정 값이 없습니다"),
     INVALID_MEMBER_VOLUME(HttpStatus.BAD_REQUEST, "음량은 %.0f 이상 %.0f 이하여야 합니다"
             .formatted(MemberSettings.MIN_VOLUME, MemberSettings.MAX_VOLUME)),
+    INVALID_TIMER_CONTROL_HIDE_DELAY(HttpStatus.BAD_REQUEST, "도크 자동 숨김 지연 시간은 %d 이상 %d 이하의 정수여야 합니다"
+            .formatted(TimerControl.MIN_HIDE_DELAY, TimerControl.MAX_HIDE_DELAY)),
     ORGANIZATION_NOT_FOUND(HttpStatus.NOT_FOUND, "해당 단체가 존재하지 않습니다"),
     INVALID_ICON_FILE(HttpStatus.BAD_REQUEST, "아이콘은 PNG, JPEG, WEBP 이미지만 %dMB 이하로 업로드할 수 있습니다"
             .formatted(OrganizationIcon.MAX_SIZE_BYTES / 1024 / 1024)),
