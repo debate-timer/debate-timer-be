@@ -11,16 +11,117 @@ import com.debatetimer.dto.admin.response.AdminOrganizationTemplateResponse;
 import com.debatetimer.dto.admin.response.AdminOrganizationsResponse;
 import com.debatetimer.dto.admin.request.OrganizationCreateRequest;
 import com.debatetimer.dto.admin.request.OrganizationTemplateCreateRequest;
+import com.debatetimer.dto.admin.request.OrganizationTemplateNameUpdateRequest;
 import com.debatetimer.dto.admin.request.OrganizationUpdateRequest;
 import com.debatetimer.entity.organization.OrganizationEntity;
+import com.debatetimer.entity.organization.OrganizationTemplateEntity;
 import io.restassured.http.ContentType;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpStatus;
 
 class AdminOrganizationControllerTest extends BaseControllerTest {
 
     private static final String PASSWORD = "test-admin-password";
+
+    @Nested
+    class UpdateTemplateName {
+
+        @Test
+        void 수정한_템플릿을_반환한다() {
+            OrganizationEntity organization = organizationEntityGenerator.generate("단체", "소속");
+            OrganizationTemplateEntity template = organizationTemplateEntityGenerator.generate(organization, "템플릿");
+
+            AdminOrganizationTemplateResponse response = given()
+                    .header(AdminAuthInterceptor.ADMIN_PASSWORD_HEADER, PASSWORD)
+                    .contentType(ContentType.JSON)
+                    .body(new OrganizationTemplateNameUpdateRequest("새 이름"))
+                    .when().put("/api/admin/organizations/{organizationId}/templates/{templateId}/name",
+                            organization.getId(), template.getId())
+                    .then().statusCode(HttpStatus.OK.value())
+                    .extract().as(AdminOrganizationTemplateResponse.class);
+
+            assertThat(response)
+                    .isEqualTo(new AdminOrganizationTemplateResponse(template.getId(), "새 이름", template.getData()));
+        }
+
+        @ParameterizedTest
+        @ValueSource(ints = {1, 256})
+        void 공백뿐이거나_너무_긴_이름은_거부한다(int length) {
+            OrganizationEntity organization = organizationEntityGenerator.generate("단체", "소속");
+            OrganizationTemplateEntity template = organizationTemplateEntityGenerator.generate(organization, "템플릿");
+            String name = length == 1 ? " " : "가".repeat(length);
+
+            given()
+                    .header(AdminAuthInterceptor.ADMIN_PASSWORD_HEADER, PASSWORD)
+                    .contentType(ContentType.JSON)
+                    .body(new OrganizationTemplateNameUpdateRequest(name))
+                    .when().put("/api/admin/organizations/{organizationId}/templates/{templateId}/name",
+                            organization.getId(), template.getId())
+                    .then().statusCode(HttpStatus.BAD_REQUEST.value());
+        }
+
+        @Test
+        void 다른_단체의_템플릿은_수정할_수_없다() {
+            OrganizationEntity organization = organizationEntityGenerator.generate("단체", "소속");
+            OrganizationEntity other = organizationEntityGenerator.generate("다른 단체", "소속");
+            OrganizationTemplateEntity template = organizationTemplateEntityGenerator.generate(organization, "템플릿");
+
+            given()
+                    .header(AdminAuthInterceptor.ADMIN_PASSWORD_HEADER, PASSWORD)
+                    .contentType(ContentType.JSON)
+                    .body(new OrganizationTemplateNameUpdateRequest("새 이름"))
+                    .when().put("/api/admin/organizations/{organizationId}/templates/{templateId}/name",
+                            other.getId(), template.getId())
+                    .then().statusCode(HttpStatus.NOT_FOUND.value());
+        }
+    }
+
+    @Nested
+    class DeleteOrganization {
+
+        @Test
+        void 단체에_템플릿이_추가되면_삭제할_수_없다() {
+            OrganizationEntity organization = organizationEntityGenerator.generate("단체", "소속");
+            given()
+                    .header(AdminAuthInterceptor.ADMIN_PASSWORD_HEADER, PASSWORD)
+                    .when().get("/api/admin/organizations")
+                    .then().statusCode(HttpStatus.OK.value());
+            OrganizationTemplateEntity template = organizationTemplateEntityGenerator.generate(organization, "템플릿");
+
+            given()
+                    .header(AdminAuthInterceptor.ADMIN_PASSWORD_HEADER, PASSWORD)
+                    .when().delete("/api/admin/organizations/{organizationId}", organization.getId())
+                    .then().statusCode(HttpStatus.CONFLICT.value());
+
+            given()
+                    .header(AdminAuthInterceptor.ADMIN_PASSWORD_HEADER, PASSWORD)
+                    .when().delete("/api/admin/organizations/{organizationId}/templates/{templateId}",
+                            organization.getId(), template.getId())
+                    .then().statusCode(HttpStatus.NO_CONTENT.value());
+
+            given()
+                    .header(AdminAuthInterceptor.ADMIN_PASSWORD_HEADER, PASSWORD)
+                    .when().delete("/api/admin/organizations/{organizationId}", organization.getId())
+                    .then().statusCode(HttpStatus.NO_CONTENT.value());
+
+            given()
+                    .header(AdminAuthInterceptor.ADMIN_PASSWORD_HEADER, PASSWORD)
+                    .when().delete("/api/admin/organizations/{organizationId}", organization.getId())
+                    .then().statusCode(HttpStatus.NOT_FOUND.value());
+        }
+
+        @Test
+        void 어드민_비밀번호가_없으면_삭제할_수_없다() {
+            OrganizationEntity organization = organizationEntityGenerator.generate("단체", "소속");
+
+            given()
+                    .when().delete("/api/admin/organizations/{organizationId}", organization.getId())
+                    .then().statusCode(HttpStatus.UNAUTHORIZED.value());
+        }
+    }
 
     @Nested
     class GetOrganizations {
