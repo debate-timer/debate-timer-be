@@ -87,6 +87,8 @@ public enum ClientErrorCode implements ResponseErrorCode {
     INVALID_MEMBER_VOLUME(HttpStatus.BAD_REQUEST, "음량은 %.0f 이상 %.0f 이하여야 합니다"
             .formatted(MemberSettings.MIN_VOLUME, MemberSettings.MAX_VOLUME)),
     ORGANIZATION_NOT_FOUND(HttpStatus.NOT_FOUND, "해당 단체가 존재하지 않습니다"),
+    ORGANIZATION_TEMPLATE_NOT_FOUND(HttpStatus.NOT_FOUND, "해당 단체에 템플릿이 존재하지 않습니다"),
+    ORGANIZATION_HAS_TEMPLATES(HttpStatus.CONFLICT, "템플릿을 먼저 삭제하세요"),
     INVALID_ICON_FILE(HttpStatus.BAD_REQUEST, "아이콘은 PNG, JPEG, WEBP 이미지만 %dMB 이하로 업로드할 수 있습니다"
             .formatted(OrganizationIcon.MAX_SIZE_BYTES / 1024 / 1024)),
     INVALID_ICON_NAME(HttpStatus.BAD_REQUEST, "아이콘 이름은 영문 소문자, 숫자, '_', '-'로 %d자 이하여야 합니다"

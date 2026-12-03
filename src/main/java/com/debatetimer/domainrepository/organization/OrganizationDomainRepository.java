@@ -93,4 +93,32 @@ public class OrganizationDomainRepository {
                 .orElseThrow(() -> new DTClientErrorException(ClientErrorCode.ORGANIZATION_NOT_FOUND));
         return new OrganizationTemplate(templateId, template.getName(), template.getData());
     }
+
+    @Transactional
+    public OrganizationTemplate updateTemplateName(long organizationId, long templateId, String name) {
+        if (organizationTemplateRepository.updateName(organizationId, templateId, name, LocalDateTime.now()) == 0) {
+            throw new DTClientErrorException(ClientErrorCode.ORGANIZATION_TEMPLATE_NOT_FOUND);
+        }
+        return organizationTemplateRepository.findByIdAndOrganization_Id(templateId, organizationId)
+                .orElseThrow(() -> new DTClientErrorException(ClientErrorCode.ORGANIZATION_TEMPLATE_NOT_FOUND))
+                .toDomain();
+    }
+
+    @Transactional
+    public void deleteTemplate(long organizationId, long templateId) {
+        if (organizationTemplateRepository.deleteByOrganizationIdAndId(organizationId, templateId) == 0) {
+            throw new DTClientErrorException(ClientErrorCode.ORGANIZATION_TEMPLATE_NOT_FOUND);
+        }
+    }
+
+    @Transactional
+    public void delete(long organizationId) {
+        // 템플릿의 외래 키가 참조하는 단체 행을 먼저 잠가, 빈 단체인지 확인한 뒤 삭제한다
+        OrganizationEntity organization = organizationRepository.findByIdForUpdate(organizationId)
+                .orElseThrow(() -> new DTClientErrorException(ClientErrorCode.ORGANIZATION_NOT_FOUND));
+        if (organizationTemplateRepository.existsByOrganization_Id(organizationId)) {
+            throw new DTClientErrorException(ClientErrorCode.ORGANIZATION_HAS_TEMPLATES);
+        }
+        organizationRepository.delete(organization);
+    }
 }
