@@ -1069,26 +1069,42 @@
                         whilePending(event.currentTarget, () => downloadIcon(organization.iconPath));
                     },
                 }, '다운로드')),
-                el('td', {}, el('button', {
-                    type: 'button', class: 'secondary small', onclick: (event) => {
-                        event.stopPropagation();
-                        startEditOrganization(organization);
-                    },
-                }, '수정')));
+                el('td', { onclick: (event) => event.stopPropagation() },
+                    el('button', {
+                        type: 'button', class: 'secondary small', onclick: () => startEditOrganization(organization),
+                    }, '수정'),
+                    ' ',
+                    el('button', {
+                        type: 'button', class: 'secondary small',
+                        disabled: organization.templates.length ? '' : null,
+                        onclick: (event) => whilePending(event.currentTarget, () => deleteOrganization(organization)),
+                    }, '삭제'),
+                    organization.templates.length ? el('div', { class: 'hint' }, '템플릿을 먼저 삭제하세요') : null));
             if (!expanded) return [row];
             const templateRows = organization.templates.length
                 ? organization.templates.map((template) => el('tr', { class: 'templates-row' },
                     el('td', {}), el('td', { class: 'num' }, template.id),
                     el('td', { colspan: 5, class: 'wrap' }, template.name),
-                    el('td', { colspan: 4 }, el('button', {
-                        type: 'button', class: 'secondary small', onclick: () => {
-                            try {
-                                previewTemplate(template.data, [['단체', organization.name], ['템플릿 ID', template.id]]);
-                            } catch (error) {
-                                $('organizations-error').textContent = `미리보기 실패: ${error.message}`;
-                            }
-                        },
-                    }, '미리보기'))))
+                    el('td', { colspan: 4 },
+                        el('button', {
+                            type: 'button', class: 'secondary small', onclick: () => {
+                                try {
+                                    previewTemplate(template.data, [['단체', organization.name], ['템플릿 ID', template.id]]);
+                                } catch (error) {
+                                    $('organizations-error').textContent = `미리보기 실패: ${error.message}`;
+                                }
+                            },
+                        }, '미리보기'),
+                        ' ',
+                        el('button', {
+                            type: 'button', class: 'secondary small',
+                            onclick: (event) => whilePending(event.currentTarget, () => updateTemplateName(organization, template)),
+                        }, '이름 수정'),
+                        ' ',
+                        el('button', {
+                            type: 'button', class: 'secondary small',
+                            onclick: (event) => whilePending(event.currentTarget, () => deleteTemplate(organization, template)),
+                        }, '삭제'))))
                 : [el('tr', { class: 'templates-row' }, el('td', { colspan: 11, class: 'empty' }, '템플릿이 없습니다.'))];
             return [row, ...templateRows];
         });
@@ -1099,7 +1115,46 @@
         const previous = select.value;
         select.replaceChildren(...state.organizations.map((organization) =>
             el('option', { value: organization.id }, `${organization.name} (${organization.language})`)));
-        if (previous) select.value = previous;
+        if (state.organizations.some((organization) => String(organization.id) === previous)) select.value = previous;
+    }
+
+    async function updateTemplateName(organization, template) {
+        const name = prompt('템플릿 이름을 입력하세요.', template.name);
+        if (name === null || name === template.name) return;
+        $('organizations-error').textContent = '';
+        try {
+            await api(`/api/admin/organizations/${organization.id}/templates/${template.id}/name`, {
+                method: 'PUT',
+                body: JSON.stringify({ name }),
+            });
+            await loadOrganizations();
+        } catch (error) {
+            handleError(error, 'organizations-error');
+        }
+    }
+
+    async function deleteTemplate(organization, template) {
+        if (!confirm(`'${organization.name}' 단체의 '${template.name}' 템플릿을 삭제할까요?`)) return;
+        $('organizations-error').textContent = '';
+        try {
+            await api(`/api/admin/organizations/${organization.id}/templates/${template.id}`, { method: 'DELETE' });
+            await loadOrganizations();
+        } catch (error) {
+            handleError(error, 'organizations-error');
+        }
+    }
+
+    async function deleteOrganization(organization) {
+        if (!confirm(`'${organization.name}' 단체를 삭제할까요?`)) return;
+        $('organizations-error').textContent = '';
+        try {
+            await api(`/api/admin/organizations/${organization.id}`, { method: 'DELETE' });
+            state.expanded.delete(organization.id);
+            if (state.editingOrganizationId === organization.id) cancelEditOrganization();
+            await loadOrganizations();
+        } catch (error) {
+            handleError(error, 'organizations-error');
+        }
     }
 
     // ---------- 아이콘 다운로드 ----------
