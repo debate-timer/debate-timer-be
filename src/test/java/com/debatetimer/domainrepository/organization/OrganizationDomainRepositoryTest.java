@@ -236,18 +236,27 @@ class OrganizationDomainRepositoryTest extends BaseDomainRepositoryTest {
     class DeleteOrganization {
 
         @Test
-        void 템플릿이_있는_단체는_템플릿과_함께_유지된다() {
+        void 단체와_단체의_템플릿을_함께_삭제한다() {
             OrganizationEntity organization = organizationEntityGenerator.generate("단체", "소속");
-            OrganizationTemplateEntity template = organizationTemplateEntityGenerator.generate(organization, "템플릿");
+            OrganizationEntity remaining = organizationEntityGenerator.generate("남는 단체", "소속");
+            organizationTemplateEntityGenerator.generate(organization, "템플릿1");
+            organizationTemplateEntityGenerator.generate(organization, "템플릿2");
+            OrganizationTemplateEntity remainingTemplate = organizationTemplateEntityGenerator.generate(remaining, "템플릿");
 
-            assertThatThrownBy(() -> organizationDomainRepository.delete(organization.getId()))
-                    .isInstanceOf(DTClientErrorException.class)
-                    .hasMessage(ClientErrorCode.ORGANIZATION_HAS_TEMPLATES.getMessage());
+            organizationDomainRepository.delete(organization.getId());
+
             assertThat(organizationDomainRepository.findAll()).singleElement().satisfies(saved -> assertAll(
-                    () -> assertThat(saved.getId()).isEqualTo(organization.getId()),
+                    () -> assertThat(saved.getId()).isEqualTo(remaining.getId()),
                     () -> assertThat(saved.getTemplates())
-                            .extracting(OrganizationTemplate::getId).containsExactly(template.getId())
+                            .extracting(OrganizationTemplate::getId).containsExactly(remainingTemplate.getId())
             ));
+        }
+
+        @Test
+        void 단체가_없으면_삭제할_수_없다() {
+            assertThatThrownBy(() -> organizationDomainRepository.delete(999L))
+                    .isInstanceOf(DTClientErrorException.class)
+                    .hasMessage(ClientErrorCode.ORGANIZATION_NOT_FOUND.getMessage());
         }
     }
 }

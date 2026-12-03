@@ -113,12 +113,10 @@ public class OrganizationDomainRepository {
 
     @Transactional
     public void delete(long organizationId) {
-        // 템플릿의 외래 키가 참조하는 단체 행을 먼저 잠가, 빈 단체인지 확인한 뒤 삭제한다
-        OrganizationEntity organization = organizationRepository.findByIdForUpdate(organizationId)
-                .orElseThrow(() -> new DTClientErrorException(ClientErrorCode.ORGANIZATION_NOT_FOUND));
-        if (organizationTemplateRepository.existsByOrganization_Id(organizationId)) {
-            throw new DTClientErrorException(ClientErrorCode.ORGANIZATION_HAS_TEMPLATES);
+        // 템플릿이 단체를 외래 키로 참조하므로 템플릿을 먼저 일괄 삭제한다
+        organizationTemplateRepository.deleteAllByOrganizationId(organizationId);
+        if (organizationRepository.deleteById(organizationId) == 0) {
+            throw new DTClientErrorException(ClientErrorCode.ORGANIZATION_NOT_FOUND);
         }
-        organizationRepository.delete(organization);
     }
 }

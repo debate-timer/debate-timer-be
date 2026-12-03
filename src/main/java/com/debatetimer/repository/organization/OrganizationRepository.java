@@ -5,11 +5,9 @@ import com.debatetimer.domain.organization.OrganizationCategory;
 import com.debatetimer.entity.organization.OrganizationEntity;
 import com.debatetimer.exception.custom.DTClientErrorException;
 import com.debatetimer.exception.errorcode.ClientErrorCode;
-import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
@@ -30,11 +28,9 @@ public interface OrganizationRepository extends Repository<OrganizationEntity, L
 
     OrganizationEntity save(OrganizationEntity organizationEntity);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT o FROM OrganizationEntity o WHERE o.id = :id")
-    Optional<OrganizationEntity> findByIdForUpdate(@Param("id") long id);
-
-    void delete(OrganizationEntity organizationEntity);
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM OrganizationEntity o WHERE o.id = :id")
+    int deleteById(@Param("id") long id);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""

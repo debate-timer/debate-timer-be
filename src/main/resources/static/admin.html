@@ -1080,10 +1080,8 @@
                     ' ',
                     el('button', {
                         type: 'button', class: 'secondary small',
-                        disabled: organization.templates.length ? '' : null,
                         onclick: (event) => whilePending(event.currentTarget, () => deleteOrganization(organization)),
-                    }, '삭제'),
-                    organization.templates.length ? el('div', { class: 'hint' }, '템플릿을 먼저 삭제하세요') : null));
+                    }, '삭제')));
             if (!expanded) return [row];
             const templateRows = organization.templates.length
                 ? organization.templates.map((template) => el('tr', { class: 'templates-row' },
@@ -1150,7 +1148,10 @@
     }
 
     async function deleteOrganization(organization) {
-        if (!confirm(`'${organization.name}' 단체를 삭제할까요?`)) return;
+        const message = organization.templates.length
+            ? `'${organization.name}' 단체와 템플릿 ${organization.templates.length}개를 함께 삭제할까요?`
+            : `'${organization.name}' 단체를 삭제할까요?`;
+        if (!confirm(message)) return;
         $('organizations-error').textContent = '';
         try {
             await api(`/api/admin/organizations/${organization.id}`, { method: 'DELETE' });

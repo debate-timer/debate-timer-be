@@ -99,24 +99,14 @@ class AdminOrganizationControllerTest extends BaseControllerTest {
     class DeleteOrganization {
 
         @Test
-        void 템플릿이_없는_단체를_삭제한다() {
-            OrganizationEntity organization = organizationEntityGenerator.generate("단체", "소속");
-
-            given()
-                    .header(AdminAuthInterceptor.ADMIN_PASSWORD_HEADER, PASSWORD)
-                    .when().delete("/api/admin/organizations/{organizationId}", organization.getId())
-                    .then().statusCode(HttpStatus.NO_CONTENT.value());
-        }
-
-        @Test
-        void 단체에_템플릿이_있으면_삭제할_수_없다() {
+        void 템플릿이_있는_단체를_삭제한다() {
             OrganizationEntity organization = organizationEntityGenerator.generate("단체", "소속");
             organizationTemplateEntityGenerator.generate(organization, "템플릿");
 
             given()
                     .header(AdminAuthInterceptor.ADMIN_PASSWORD_HEADER, PASSWORD)
                     .when().delete("/api/admin/organizations/{organizationId}", organization.getId())
-                    .then().statusCode(HttpStatus.CONFLICT.value());
+                    .then().statusCode(HttpStatus.NO_CONTENT.value());
         }
 
         @Test

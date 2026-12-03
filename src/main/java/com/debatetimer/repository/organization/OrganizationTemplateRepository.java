@@ -20,8 +20,6 @@ public interface OrganizationTemplateRepository extends Repository<OrganizationT
 
     Optional<OrganizationTemplateEntity> findByIdAndOrganization_Id(long id, long organizationId);
 
-    boolean existsByOrganization_Id(long organizationId);
-
     OrganizationTemplateEntity save(OrganizationTemplateEntity entity);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
@@ -51,4 +49,8 @@ public interface OrganizationTemplateRepository extends Repository<OrganizationT
             WHERE t.id = :id AND t.organization.id = :organizationId
             """)
     int deleteByOrganizationIdAndId(@Param("organizationId") long organizationId, @Param("id") long id);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM OrganizationTemplateEntity t WHERE t.organization.id = :organizationId")
+    void deleteAllByOrganizationId(@Param("organizationId") long organizationId);
 }
