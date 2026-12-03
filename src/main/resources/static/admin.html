@@ -981,6 +981,8 @@
     }
 
     // ---------- 단체 · 템플릿 ----------
+    let organizationsRequestId = 0;
+
     async function loadIcons(selectedPath) {
         const result = await api('/api/admin/icons');
         const select = $('org-icon');
@@ -1033,13 +1035,15 @@
     }
 
     async function loadOrganizations() {
+        const requestId = ++organizationsRequestId;
         $('organizations-error').textContent = '';
         try {
             const [result] = await Promise.all([api('/api/admin/organizations'), loadIcons()]);
+            if (requestId !== organizationsRequestId) return;
             state.organizations = result.organizations;
             renderOrganizations();
         } catch (error) {
-            handleError(error, 'organizations-error');
+            if (requestId === organizationsRequestId) handleError(error, 'organizations-error');
         }
     }
 
@@ -1113,9 +1117,10 @@
 
         const select = $('tpl-organization');
         const previous = select.value;
-        select.replaceChildren(...state.organizations.map((organization) =>
-            el('option', { value: organization.id }, `${organization.name} (${organization.language})`)));
-        if (state.organizations.some((organization) => String(organization.id) === previous)) select.value = previous;
+        select.replaceChildren(el('option', { value: '', disabled: '' }, '단체를 선택하세요'),
+            ...state.organizations.map((organization) =>
+                el('option', { value: organization.id }, `${organization.name} (${organization.language})`)));
+        select.value = state.organizations.some((organization) => String(organization.id) === previous) ? previous : '';
     }
 
     async function updateTemplateName(organization, template) {
@@ -1306,7 +1311,7 @@
         setMessage('template-form-message', '');
         const organizationId = $('tpl-organization').value;
         if (!organizationId) {
-            setMessage('template-form-message', '먼저 단체를 추가하세요.');
+            setMessage('template-form-message', state.organizations.length ? '단체를 선택하세요.' : '먼저 단체를 추가하세요.');
             return;
         }
         try {
