@@ -4,7 +4,7 @@ import com.debatetimer.exception.custom.DTClientErrorException;
 import com.debatetimer.exception.errorcode.ClientErrorCode;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import lombok.EqualsAndHashCode;
+import java.util.Objects;
 import lombok.Getter;
 
 /**
@@ -13,7 +13,6 @@ import lombok.Getter;
  * - layout 이 CLASSIC 이어도 autoHide, hideDelay 는 저장된 값을 유지한다.
  */
 @Getter
-@EqualsAndHashCode
 public class TimerControl {
 
     public static final int MIN_HIDE_DELAY = 1;
@@ -55,5 +54,24 @@ public class TimerControl {
             throw new DTClientErrorException(ClientErrorCode.INVALID_TIMER_CONTROL_HIDE_DELAY);
         }
         return (int) hideDelay;
+    }
+
+    // JSON 컬럼 변경 감지가 값 비교로 동작하도록 직접 재정의한다
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof TimerControl that)) {
+            return false;
+        }
+        return autoHide == that.autoHide
+                && hideDelay == that.hideDelay
+                && layout == that.layout;
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(layout, autoHide, hideDelay);
     }
 }
