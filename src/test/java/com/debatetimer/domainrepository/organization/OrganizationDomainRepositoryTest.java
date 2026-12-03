@@ -172,30 +172,32 @@ class OrganizationDomainRepositoryTest extends BaseDomainRepositoryTest {
     }
 
     @Nested
-    class UpdateTemplateName {
+    class UpdateTemplate {
 
         @Test
-        void 템플릿의_이름만_수정한다() {
+        void 템플릿의_이름과_데이터를_수정한다() {
             OrganizationEntity organization = organizationEntityGenerator.generate("단체", "소속");
             OrganizationTemplateEntity template = organizationTemplateEntityGenerator.generate(organization, "템플릿");
 
-            organizationDomainRepository.updateTemplateName(organization.getId(), template.getId(), "새 이름");
+            organizationDomainRepository.updateTemplate(organization.getId(), template.getId(),
+                    new OrganizationTemplate("새 이름", "새 데이터"));
 
             List<OrganizationTemplate> templates = organizationDomainRepository.findAll().get(0).getTemplates();
             assertThat(templates).singleElement().satisfies(updated -> assertAll(
                     () -> assertThat(updated.getId()).isEqualTo(template.getId()),
                     () -> assertThat(updated.getName()).isEqualTo("새 이름"),
-                    () -> assertThat(updated.getData()).isEqualTo(template.getData())
+                    () -> assertThat(updated.getData()).isEqualTo("새 데이터")
             ));
         }
 
         @Test
-        void 다른_단체의_템플릿_이름은_그대로_유지된다() {
+        void 다른_단체의_템플릿은_그대로_유지된다() {
             OrganizationEntity organization = organizationEntityGenerator.generate("단체", "소속");
             OrganizationEntity other = organizationEntityGenerator.generate("다른 단체", "소속");
             OrganizationTemplateEntity template = organizationTemplateEntityGenerator.generate(organization, "템플릿");
 
-            assertThatThrownBy(() -> organizationDomainRepository.updateTemplateName(other.getId(), template.getId(), "새 이름"))
+            assertThatThrownBy(() -> organizationDomainRepository.updateTemplate(other.getId(), template.getId(),
+                    new OrganizationTemplate("새 이름", "새 데이터")))
                     .isInstanceOf(DTClientErrorException.class)
                     .hasMessage(ClientErrorCode.ORGANIZATION_TEMPLATE_NOT_FOUND.getMessage());
             assertThat(organizationDomainRepository.findAll().get(0).getTemplates())

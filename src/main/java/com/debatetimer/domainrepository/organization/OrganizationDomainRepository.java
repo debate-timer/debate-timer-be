@@ -95,13 +95,13 @@ public class OrganizationDomainRepository {
     }
 
     @Transactional
-    public OrganizationTemplate updateTemplateName(long organizationId, long templateId, String name) {
-        if (organizationTemplateRepository.updateName(organizationId, templateId, name, LocalDateTime.now()) == 0) {
+    public OrganizationTemplate updateTemplate(long organizationId, long templateId, OrganizationTemplate template) {
+        int updated = organizationTemplateRepository.update(organizationId, templateId, template.getName(),
+                template.getData(), LocalDateTime.now());
+        if (updated == 0) {
             throw new DTClientErrorException(ClientErrorCode.ORGANIZATION_TEMPLATE_NOT_FOUND);
         }
-        return organizationTemplateRepository.findByIdAndOrganization_Id(templateId, organizationId)
-                .orElseThrow(() -> new DTClientErrorException(ClientErrorCode.ORGANIZATION_TEMPLATE_NOT_FOUND))
-                .toDomain();
+        return new OrganizationTemplate(templateId, template.getName(), template.getData());
     }
 
     @Transactional

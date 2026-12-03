@@ -11,7 +11,7 @@ import com.debatetimer.dto.admin.response.AdminOrganizationTemplateResponse;
 import com.debatetimer.dto.admin.response.AdminOrganizationsResponse;
 import com.debatetimer.dto.admin.request.OrganizationCreateRequest;
 import com.debatetimer.dto.admin.request.OrganizationTemplateCreateRequest;
-import com.debatetimer.dto.admin.request.OrganizationTemplateNameUpdateRequest;
+import com.debatetimer.dto.admin.request.OrganizationTemplateUpdateRequest;
 import com.debatetimer.dto.admin.request.OrganizationUpdateRequest;
 import com.debatetimer.entity.organization.OrganizationEntity;
 import com.debatetimer.entity.organization.OrganizationTemplateEntity;
@@ -27,7 +27,7 @@ class AdminOrganizationControllerTest extends BaseControllerTest {
     private static final String PASSWORD = "test-admin-password";
 
     @Nested
-    class UpdateTemplateName {
+    class UpdateTemplate {
 
         @Test
         void 수정한_템플릿을_반환한다() {
@@ -37,14 +37,14 @@ class AdminOrganizationControllerTest extends BaseControllerTest {
             AdminOrganizationTemplateResponse response = given()
                     .header(AdminAuthInterceptor.ADMIN_PASSWORD_HEADER, PASSWORD)
                     .contentType(ContentType.JSON)
-                    .body(new OrganizationTemplateNameUpdateRequest("새 이름"))
-                    .when().put("/api/admin/organizations/{organizationId}/templates/{templateId}/name",
+                    .body(new OrganizationTemplateUpdateRequest("새 이름", "새 데이터"))
+                    .when().put("/api/admin/organizations/{organizationId}/templates/{templateId}",
                             organization.getId(), template.getId())
                     .then().statusCode(HttpStatus.OK.value())
                     .extract().as(AdminOrganizationTemplateResponse.class);
 
             assertThat(response)
-                    .isEqualTo(new AdminOrganizationTemplateResponse(template.getId(), "새 이름", template.getData()));
+                    .isEqualTo(new AdminOrganizationTemplateResponse(template.getId(), "새 이름", "새 데이터"));
         }
 
         @ParameterizedTest
@@ -57,8 +57,8 @@ class AdminOrganizationControllerTest extends BaseControllerTest {
             given()
                     .header(AdminAuthInterceptor.ADMIN_PASSWORD_HEADER, PASSWORD)
                     .contentType(ContentType.JSON)
-                    .body(new OrganizationTemplateNameUpdateRequest(name))
-                    .when().put("/api/admin/organizations/{organizationId}/templates/{templateId}/name",
+                    .body(new OrganizationTemplateUpdateRequest(name, template.getData()))
+                    .when().put("/api/admin/organizations/{organizationId}/templates/{templateId}",
                             organization.getId(), template.getId())
                     .then().statusCode(HttpStatus.BAD_REQUEST.value());
         }
@@ -72,8 +72,8 @@ class AdminOrganizationControllerTest extends BaseControllerTest {
             given()
                     .header(AdminAuthInterceptor.ADMIN_PASSWORD_HEADER, PASSWORD)
                     .contentType(ContentType.JSON)
-                    .body(new OrganizationTemplateNameUpdateRequest("새 이름"))
-                    .when().put("/api/admin/organizations/{organizationId}/templates/{templateId}/name",
+                    .body(new OrganizationTemplateUpdateRequest("새 이름", "새 데이터"))
+                    .when().put("/api/admin/organizations/{organizationId}/templates/{templateId}",
                             other.getId(), template.getId())
                     .then().statusCode(HttpStatus.NOT_FOUND.value());
         }

@@ -5,7 +5,7 @@ import com.debatetimer.dto.admin.response.AdminOrganizationTemplateResponse;
 import com.debatetimer.dto.admin.response.AdminOrganizationsResponse;
 import com.debatetimer.dto.admin.request.OrganizationCreateRequest;
 import com.debatetimer.dto.admin.request.OrganizationTemplateCreateRequest;
-import com.debatetimer.dto.admin.request.OrganizationTemplateNameUpdateRequest;
+import com.debatetimer.dto.admin.request.OrganizationTemplateUpdateRequest;
 import com.debatetimer.dto.admin.request.OrganizationUpdateRequest;
 import com.debatetimer.service.admin.AdminOrganizationService;
 import jakarta.validation.Valid;
@@ -58,14 +58,14 @@ public class AdminOrganizationController {
         return adminOrganizationService.createTemplate(organizationId, request);
     }
 
-    @PutMapping("/api/admin/organizations/{organizationId}/templates/{templateId}/name")
+    @PutMapping("/api/admin/organizations/{organizationId}/templates/{templateId}")
     @ResponseStatus(HttpStatus.OK)
-    public AdminOrganizationTemplateResponse updateTemplateName(
+    public AdminOrganizationTemplateResponse updateTemplate(
             @PathVariable long organizationId,
             @PathVariable long templateId,
-            @Valid @RequestBody OrganizationTemplateNameUpdateRequest request
+            @Valid @RequestBody OrganizationTemplateUpdateRequest request
     ) {
-        return adminOrganizationService.updateTemplateName(organizationId, templateId, request);
+        return adminOrganizationService.updateTemplate(organizationId, templateId, request);
     }
 
     @DeleteMapping("/api/admin/organizations/{organizationId}/templates/{templateId}")
