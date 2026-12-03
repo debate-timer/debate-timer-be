@@ -80,36 +80,50 @@ class AdminOrganizationControllerTest extends BaseControllerTest {
     }
 
     @Nested
-    class DeleteOrganization {
+    class DeleteTemplate {
 
         @Test
-        void 단체에_템플릿이_추가되면_삭제할_수_없다() {
+        void 단체의_템플릿을_삭제한다() {
             OrganizationEntity organization = organizationEntityGenerator.generate("단체", "소속");
-            given()
-                    .header(AdminAuthInterceptor.ADMIN_PASSWORD_HEADER, PASSWORD)
-                    .when().get("/api/admin/organizations")
-                    .then().statusCode(HttpStatus.OK.value());
             OrganizationTemplateEntity template = organizationTemplateEntityGenerator.generate(organization, "템플릿");
-
-            given()
-                    .header(AdminAuthInterceptor.ADMIN_PASSWORD_HEADER, PASSWORD)
-                    .when().delete("/api/admin/organizations/{organizationId}", organization.getId())
-                    .then().statusCode(HttpStatus.CONFLICT.value());
 
             given()
                     .header(AdminAuthInterceptor.ADMIN_PASSWORD_HEADER, PASSWORD)
                     .when().delete("/api/admin/organizations/{organizationId}/templates/{templateId}",
                             organization.getId(), template.getId())
                     .then().statusCode(HttpStatus.NO_CONTENT.value());
+        }
+    }
+
+    @Nested
+    class DeleteOrganization {
+
+        @Test
+        void 템플릿이_없는_단체를_삭제한다() {
+            OrganizationEntity organization = organizationEntityGenerator.generate("단체", "소속");
 
             given()
                     .header(AdminAuthInterceptor.ADMIN_PASSWORD_HEADER, PASSWORD)
                     .when().delete("/api/admin/organizations/{organizationId}", organization.getId())
                     .then().statusCode(HttpStatus.NO_CONTENT.value());
+        }
+
+        @Test
+        void 단체에_템플릿이_있으면_삭제할_수_없다() {
+            OrganizationEntity organization = organizationEntityGenerator.generate("단체", "소속");
+            organizationTemplateEntityGenerator.generate(organization, "템플릿");
 
             given()
                     .header(AdminAuthInterceptor.ADMIN_PASSWORD_HEADER, PASSWORD)
                     .when().delete("/api/admin/organizations/{organizationId}", organization.getId())
+                    .then().statusCode(HttpStatus.CONFLICT.value());
+        }
+
+        @Test
+        void 단체가_없으면_삭제할_수_없다() {
+            given()
+                    .header(AdminAuthInterceptor.ADMIN_PASSWORD_HEADER, PASSWORD)
+                    .when().delete("/api/admin/organizations/{organizationId}", 999L)
                     .then().statusCode(HttpStatus.NOT_FOUND.value());
         }
 
