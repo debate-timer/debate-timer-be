@@ -12,6 +12,8 @@ import lombok.AccessLevel;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Embeddable
 @Getter
@@ -31,23 +33,29 @@ public class MemberSettings {
     @Column(name = "volume", nullable = false, precision = 2, scale = 1)
     private BigDecimal volume;
 
-    private MemberSettings(Language language, BigDecimal volume) {
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "timer_control", nullable = false)
+    private TimerControl timerControl;
+
+    private MemberSettings(Language language, BigDecimal volume, TimerControl timerControl) {
         this.language = language;
         this.volume = volume;
+        this.timerControl = timerControl;
     }
 
     public static MemberSettings defaults(Language language) {
-        return new MemberSettings(language, DEFAULT_VOLUME);
+        return new MemberSettings(language, DEFAULT_VOLUME, TimerControl.defaults());
     }
 
     // null 인 값은 기존 값을 유지한다
-    public MemberSettings update(Language language, Double volume) {
-        if (language == null && volume == null) {
+    public MemberSettings update(Language language, Double volume, TimerControlUpdate timerControlUpdate) {
+        if (language == null && volume == null && timerControlUpdate.isEmpty()) {
             throw new DTClientErrorException(ClientErrorCode.EMPTY_MEMBER_SETTINGS);
         }
         Language updatedLanguage = language == null ? this.language : language;
         BigDecimal updatedVolume = volume == null ? this.volume : toVolume(volume);
-        return new MemberSettings(updatedLanguage, updatedVolume);
+        TimerControl updatedTimerControl = timerControl.update(timerControlUpdate);
+        return new MemberSettings(updatedLanguage, updatedVolume, updatedTimerControl);
     }
 
     private BigDecimal toVolume(double volume) {

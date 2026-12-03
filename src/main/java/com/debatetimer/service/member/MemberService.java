@@ -2,6 +2,7 @@ package com.debatetimer.service.member;
 
 import com.debatetimer.domain.member.Language;
 import com.debatetimer.domain.member.Member;
+import com.debatetimer.domain.member.TimerControlUpdate;
 import com.debatetimer.domainrepository.member.MemberFeatureFlagDomainRepository;
 import com.debatetimer.dto.member.MemberCreateResponse;
 import com.debatetimer.dto.member.MemberFeatureFlagsResponse;
@@ -47,7 +48,7 @@ public class MemberService {
     @Transactional
     public MemberSettingsResponse updateSettings(long memberId, MemberSettingsUpdateRequest request) {
         Member member = memberRepository.getById(memberId);
-        member.updateSettings(request.language(), request.volume());
+        member.updateSettings(request.language(), request.volume(), TimerControlUpdate.EMPTY);
         return new MemberSettingsResponse(member.getSettings());
     }
 
