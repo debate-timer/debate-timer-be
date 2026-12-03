@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import com.debatetimer.controller.BaseControllerTest;
 import com.debatetimer.domain.organization.Language;
 import com.debatetimer.domain.organization.OrganizationCategory;
+import com.debatetimer.domain.organization.OrganizationTemplate;
 import com.debatetimer.dto.admin.response.AdminOrganizationResponse;
 import com.debatetimer.dto.admin.response.AdminOrganizationTemplateResponse;
 import com.debatetimer.dto.admin.response.AdminOrganizationsResponse;
@@ -16,10 +17,11 @@ import com.debatetimer.dto.admin.request.OrganizationUpdateRequest;
 import com.debatetimer.entity.organization.OrganizationEntity;
 import com.debatetimer.entity.organization.OrganizationTemplateEntity;
 import io.restassured.http.ContentType;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.http.HttpStatus;
 
 class AdminOrganizationControllerTest extends BaseControllerTest {
@@ -48,11 +50,10 @@ class AdminOrganizationControllerTest extends BaseControllerTest {
         }
 
         @ParameterizedTest
-        @ValueSource(ints = {1, 256})
-        void 공백뿐이거나_너무_긴_이름은_거부한다(int length) {
+        @MethodSource("invalidNames")
+        void 공백뿐이거나_너무_긴_이름은_거부한다(String name) {
             OrganizationEntity organization = organizationEntityGenerator.generate("단체", "소속");
             OrganizationTemplateEntity template = organizationTemplateEntityGenerator.generate(organization, "템플릿");
-            String name = length == 1 ? " " : "가".repeat(length);
 
             given()
                     .header(AdminAuthInterceptor.ADMIN_PASSWORD_HEADER, PASSWORD)
@@ -61,6 +62,10 @@ class AdminOrganizationControllerTest extends BaseControllerTest {
                     .when().put("/api/admin/organizations/{organizationId}/templates/{templateId}",
                             organization.getId(), template.getId())
                     .then().statusCode(HttpStatus.BAD_REQUEST.value());
+        }
+
+        static Stream<String> invalidNames() {
+            return Stream.of(" ", "가".repeat(OrganizationTemplate.MAX_NAME_LENGTH + 1));
         }
 
         @Test
