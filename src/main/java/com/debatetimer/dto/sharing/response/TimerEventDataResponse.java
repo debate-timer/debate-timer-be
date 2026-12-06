@@ -24,7 +24,16 @@ public record TimerEventDataResponse(
         Long prosRemainingTime,
 
         @Nullable
-        Long consRemainingTime
+        Long consRemainingTime,
+
+        @Nullable
+        Integer time,
+
+        @Nullable
+        Integer timePerTeam,
+
+        @Nullable
+        Integer timePerSpeaking
 ) {
 
     public TimerEventDataResponse(TimerEventData timerEventInfo) {
@@ -35,7 +44,10 @@ public record TimerEventDataResponse(
                 timerEventInfo.getRemainingTime(),
                 timerEventInfo.getIsRunning(),
                 timerEventInfo.getProsRemainingTime(),
-                timerEventInfo.getConsRemainingTime()
+                timerEventInfo.getConsRemainingTime(),
+                timerEventInfo.getTime(),
+                timerEventInfo.getTimePerTeam(),
+                timerEventInfo.getTimePerSpeaking()
         );
     }
 }
