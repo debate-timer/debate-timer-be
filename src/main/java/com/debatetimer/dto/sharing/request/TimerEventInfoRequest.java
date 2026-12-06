@@ -23,8 +23,31 @@ public record TimerEventInfoRequest(
         Long prosRemainingTime,
 
         @Nullable
-        Long consRemainingTime
+        Long consRemainingTime,
+
+        // 동기화 이벤트에서 청중이 수정된 시간표를 반영하도록 싣는 현재 타임박스의 시간 설정 (초 단위)
+        @Nullable
+        Integer time,
+
+        @Nullable
+        Integer timePerTeam,
+
+        @Nullable
+        Integer timePerSpeaking
 ) {
+
+    public TimerEventInfoRequest(
+            CustomizeBoxType timerType,
+            @Nullable Stance currentTeam,
+            int sequence,
+            long remainingTime,
+            @Nullable Boolean isRunning,
+            @Nullable Long prosRemainingTime,
+            @Nullable Long consRemainingTime
+    ) {
+        this(timerType, currentTeam, sequence, remainingTime, isRunning, prosRemainingTime, consRemainingTime,
+                null, null, null);
+    }
 
     public TimerEventData toTimerEventInfo() {
         return new TimerEventData(
@@ -34,7 +57,10 @@ public record TimerEventInfoRequest(
                 remainingTime,
                 isRunning,
                 prosRemainingTime,
-                consRemainingTime
+                consRemainingTime,
+                time,
+                timePerTeam,
+                timePerSpeaking
         );
     }
 }

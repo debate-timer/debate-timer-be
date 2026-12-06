@@ -486,6 +486,9 @@ class SharingWebSocketControllerTest extends BaseStompTest {
                             142,
                             true,
                             null,
+                            null,
+                            180,
+                            null,
                             null
                     )
             );
@@ -505,7 +508,10 @@ class SharingWebSocketControllerTest extends BaseStompTest {
                     () -> assertThat(response.data().remainingTime()).isEqualTo(request.data().remainingTime()),
                     () -> assertThat(response.data().isRunning()).isTrue(),
                     () -> assertThat(response.data().prosRemainingTime()).isNull(),
-                    () -> assertThat(response.data().consRemainingTime()).isNull()
+                    () -> assertThat(response.data().consRemainingTime()).isNull(),
+                    () -> assertThat(response.data().time()).isEqualTo(180),
+                    () -> assertThat(response.data().timePerTeam()).isNull(),
+                    () -> assertThat(response.data().timePerSpeaking()).isNull()
             );
         }
 
@@ -524,7 +530,10 @@ class SharingWebSocketControllerTest extends BaseStompTest {
                             20,
                             false,
                             45L,
-                            38L
+                            38L,
+                            null,
+                            300,
+                            60
                     )
             );
             stompSession.subscribe("/room/" + ROOM_ID, handler);
@@ -543,7 +552,10 @@ class SharingWebSocketControllerTest extends BaseStompTest {
                     () -> assertThat(response.data().remainingTime()).isEqualTo(request.data().remainingTime()),
                     () -> assertThat(response.data().isRunning()).isFalse(),
                     () -> assertThat(response.data().prosRemainingTime()).isEqualTo(45L),
-                    () -> assertThat(response.data().consRemainingTime()).isEqualTo(38L)
+                    () -> assertThat(response.data().consRemainingTime()).isEqualTo(38L),
+                    () -> assertThat(response.data().time()).isNull(),
+                    () -> assertThat(response.data().timePerTeam()).isEqualTo(300),
+                    () -> assertThat(response.data().timePerSpeaking()).isEqualTo(60)
             );
         }
 
@@ -606,6 +618,35 @@ class SharingWebSocketControllerTest extends BaseStompTest {
                             false,
                             prosRemainingTime,
                             consRemainingTime
+                    )
+            );
+            stompSession.subscribe("/room/" + ROOM_ID, handler);
+
+            stompSession.send(headers, request);
+
+            assertThatThrownBy(() -> handler.getCompletableFuture()
+                    .get(2L, TimeUnit.SECONDS))
+                    .isInstanceOf(TimeoutException.class);
+        }
+        @Test
+        void 동기화_이벤트는_타이머_유형과_맞지_않는_시간_설정이_있으면_공유되지_않는다() {
+            MessageFrameHandler<SharingResponse> handler = new MessageFrameHandler<>(SharingResponse.class);
+            Member member = memberGenerator.generate("example@email.com");
+            StompHeaders headers = headerGenerator.generateChairmanTokenHeader("/app/event/" + ROOM_ID, member, chairmanSessionId);
+            SharingRequest request = new SharingRequest(
+                    TimerEventType.SYNC,
+                    1758500000123L,
+                    new TimerEventInfoRequest(
+                            CustomizeBoxType.NORMAL,
+                            null,
+                            2,
+                            142,
+                            true,
+                            null,
+                            null,
+                            null,
+                            300,
+                            60
                     )
             );
             stompSession.subscribe("/room/" + ROOM_ID, handler);
