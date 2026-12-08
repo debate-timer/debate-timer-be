@@ -1,1 +1,9 @@
+pluginManagement {
+    repositories {
+        // GitHub 러너가 Maven Central에서 요청 한도(429)에 걸리는 경우가 있어 미러를 먼저 조회한다
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+        gradlePluginPortal()
+    }
+}
+
 rootProject.name = 'debatetimer'

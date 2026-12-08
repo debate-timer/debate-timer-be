@@ -6,11 +6,15 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 
 import com.debatetimer.domain.member.Language;
 import com.debatetimer.domain.member.Member;
+import com.debatetimer.domain.member.TimerControl;
+import com.debatetimer.domain.member.TimerControlLayout;
 import com.debatetimer.dto.member.MemberCreateResponse;
 import com.debatetimer.dto.member.MemberInfo;
 import com.debatetimer.dto.member.MemberSettingsResponse;
 import com.debatetimer.dto.member.MemberSettingsUpdateRequest;
 import com.debatetimer.dto.member.TableResponses;
+import com.debatetimer.dto.member.TimerControlResponse;
+import com.debatetimer.dto.member.TimerControlUpdateRequest;
 import com.debatetimer.entity.customize.CustomizeTableEntity;
 import com.debatetimer.exception.custom.DTClientErrorException;
 import com.debatetimer.exception.errorcode.ClientErrorCode;
@@ -87,7 +91,8 @@ class MemberServiceTest extends BaseServiceTest {
 
             assertAll(
                     () -> assertThat(response.language()).isEqualTo(Language.KO_KR),
-                    () -> assertThat(response.volume()).isEqualByComparingTo("0.5")
+                    () -> assertThat(response.volume()).isEqualByComparingTo("0.5"),
+                    () -> assertThat(response.timerControl()).isEqualTo(new TimerControlResponse(TimerControl.defaults()))
             );
         }
     }
@@ -96,9 +101,48 @@ class MemberServiceTest extends BaseServiceTest {
     class UpdateSettings {
 
         @Test
+        void 타이머_조작부_설정을_변경해_저장한다() {
+            Member member = memberGenerator.generate("default@gmail.com");
+            TimerControlUpdateRequest timerControl = new TimerControlUpdateRequest(TimerControlLayout.CLASSIC, true, 5.0);
+            MemberSettingsUpdateRequest request = new MemberSettingsUpdateRequest(null, null, timerControl);
+
+            memberService.updateSettings(member.getId(), request);
+
+            TimerControl foundTimerControl = memberRepository.getById(member.getId()).getSettings().getTimerControl();
+            assertAll(
+                    () -> assertThat(foundTimerControl.getLayout()).isEqualTo(TimerControlLayout.CLASSIC),
+                    () -> assertThat(foundTimerControl.isAutoHide()).isTrue(),
+                    () -> assertThat(foundTimerControl.getHideDelay()).isEqualTo(5)
+            );
+        }
+
+        @Test
+        void 요청하지_않은_타이머_조작부_설정은_유지한다() {
+            Member member = memberGenerator.generate("default@gmail.com");
+            memberService.updateSettings(member.getId(), new MemberSettingsUpdateRequest(null, null,
+                    new TimerControlUpdateRequest(TimerControlLayout.CLASSIC, null, null)));
+
+            MemberSettingsResponse response = memberService.updateSettings(member.getId(),
+                    new MemberSettingsUpdateRequest(null, null, new TimerControlUpdateRequest(null, true, null)));
+
+            assertThat(response.timerControl()).isEqualTo(new TimerControlResponse(TimerControlLayout.CLASSIC, true, 3));
+        }
+
+        @Test
+        void 타이머_조작부_설정이_비어_있고_다른_설정도_없으면_예외를_던진다() {
+            Member member = memberGenerator.generate("default@gmail.com");
+            MemberSettingsUpdateRequest request = new MemberSettingsUpdateRequest(null, null,
+                    new TimerControlUpdateRequest(null, null, null));
+
+            assertThatThrownBy(() -> memberService.updateSettings(member.getId(), request))
+                    .isInstanceOf(DTClientErrorException.class)
+                    .hasMessage(ClientErrorCode.EMPTY_MEMBER_SETTINGS.getMessage());
+        }
+
+        @Test
         void 회원의_설정을_변경한다() {
             Member member = memberGenerator.generate("default@gmail.com");
-            MemberSettingsUpdateRequest request = new MemberSettingsUpdateRequest(Language.US_EN, 0.75);
+            MemberSettingsUpdateRequest request = new MemberSettingsUpdateRequest(Language.US_EN, 0.75, null);
 
             MemberSettingsResponse response = memberService.updateSettings(member.getId(), request);
 
@@ -114,10 +158,10 @@ class MemberServiceTest extends BaseServiceTest {
         @Test
         void 요청하지_않은_설정은_유지한다() {
             Member member = memberGenerator.generate("default@gmail.com");
-            memberService.updateSettings(member.getId(), new MemberSettingsUpdateRequest(Language.US_EN, null));
+            memberService.updateSettings(member.getId(), new MemberSettingsUpdateRequest(Language.US_EN, null, null));
 
             MemberSettingsResponse response = memberService.updateSettings(member.getId(),
-                    new MemberSettingsUpdateRequest(null, 0.2));
+                    new MemberSettingsUpdateRequest(null, 0.2, null));
 
             assertAll(
                     () -> assertThat(response.language()).isEqualTo(Language.US_EN),
@@ -128,7 +172,7 @@ class MemberServiceTest extends BaseServiceTest {
         @Test
         void 변경할_설정이_없으면_예외를_던진다() {
             Member member = memberGenerator.generate("default@gmail.com");
-            MemberSettingsUpdateRequest request = new MemberSettingsUpdateRequest(null, null);
+            MemberSettingsUpdateRequest request = new MemberSettingsUpdateRequest(null, null, null);
 
             assertThatThrownBy(() -> memberService.updateSettings(member.getId(), request))
                     .isInstanceOf(DTClientErrorException.class)

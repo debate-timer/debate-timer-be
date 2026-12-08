@@ -5,11 +5,13 @@ import com.debatetimer.dto.admin.response.AdminOrganizationTemplateResponse;
 import com.debatetimer.dto.admin.response.AdminOrganizationsResponse;
 import com.debatetimer.dto.admin.request.OrganizationCreateRequest;
 import com.debatetimer.dto.admin.request.OrganizationTemplateCreateRequest;
+import com.debatetimer.dto.admin.request.OrganizationTemplateUpdateRequest;
 import com.debatetimer.dto.admin.request.OrganizationUpdateRequest;
 import com.debatetimer.service.admin.AdminOrganizationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -54,5 +56,27 @@ public class AdminOrganizationController {
             @Valid @RequestBody OrganizationTemplateCreateRequest request
     ) {
         return adminOrganizationService.createTemplate(organizationId, request);
+    }
+
+    @PutMapping("/api/admin/organizations/{organizationId}/templates/{templateId}")
+    @ResponseStatus(HttpStatus.OK)
+    public AdminOrganizationTemplateResponse updateTemplate(
+            @PathVariable long organizationId,
+            @PathVariable long templateId,
+            @Valid @RequestBody OrganizationTemplateUpdateRequest request
+    ) {
+        return adminOrganizationService.updateTemplate(organizationId, templateId, request);
+    }
+
+    @DeleteMapping("/api/admin/organizations/{organizationId}/templates/{templateId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteTemplate(@PathVariable long organizationId, @PathVariable long templateId) {
+        adminOrganizationService.deleteTemplate(organizationId, templateId);
+    }
+
+    @DeleteMapping("/api/admin/organizations/{organizationId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteOrganization(@PathVariable long organizationId) {
+        adminOrganizationService.delete(organizationId);
     }
 }

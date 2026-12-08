@@ -7,7 +7,9 @@ import static org.mockito.Mockito.doThrow;
 import static org.springframework.restdocs.cookies.CookieDocumentation.cookieWithName;
 import static org.springframework.restdocs.headers.HeaderDocumentation.headerWithName;
 import static org.springframework.restdocs.payload.JsonFieldType.ARRAY;
+import static org.springframework.restdocs.payload.JsonFieldType.BOOLEAN;
 import static org.springframework.restdocs.payload.JsonFieldType.NUMBER;
+import static org.springframework.restdocs.payload.JsonFieldType.OBJECT;
 import static org.springframework.restdocs.payload.JsonFieldType.STRING;
 import static org.springframework.restdocs.payload.PayloadDocumentation.fieldWithPath;
 
@@ -17,6 +19,7 @@ import com.debatetimer.controller.RestDocumentationResponse;
 import com.debatetimer.controller.Tag;
 import com.debatetimer.domain.member.FeatureFlag;
 import com.debatetimer.domain.member.Language;
+import com.debatetimer.domain.member.TimerControlLayout;
 import com.debatetimer.dto.member.MemberCreateRequest;
 import com.debatetimer.dto.member.MemberCreateResponse;
 import com.debatetimer.dto.member.MemberFeatureFlagsResponse;
@@ -26,6 +29,8 @@ import com.debatetimer.dto.member.MemberSettingsUpdateRequest;
 import com.debatetimer.dto.member.TableResponse;
 import com.debatetimer.dto.member.TableResponses;
 import com.debatetimer.dto.member.TableType;
+import com.debatetimer.dto.member.TimerControlResponse;
+import com.debatetimer.dto.member.TimerControlUpdateRequest;
 import com.debatetimer.exception.custom.DTClientErrorException;
 import com.debatetimer.exception.errorcode.ClientErrorCode;
 import io.restassured.http.ContentType;
@@ -107,8 +112,11 @@ public class MemberDocumentTest extends BaseDocumentTest {
                 .tag(Tag.MEMBER_API)
                 .summary("회원 설정 조회")
                 .description("""
-                        로그인한 회원의 언어 · 음량 설정을 조회합니다. 접속 · 로그인 시 1회 조회합니다.
-                        저장된 설정이 없는 회원은 기본값(`ko` / 0.5)을 응답합니다. 비회원은 브라우저 저장소를 사용하므로 호출하지 않습니다.
+                        로그인한 회원의 언어 · 음량 · 타이머 조작부 설정을 조회합니다. 접속 · 로그인 시 1회 조회합니다.
+                        저장된 설정이 없는 회원은 기본값을 응답합니다. 비회원은 브라우저 저장소를 사용하므로 호출하지 않습니다.
+                        - 신규 회원 기본값 : `ko` 또는 `en`(Accept-Language) / 0.5 / `DOCK`, 자동 숨김 꺼짐, 3초
+                        - 기존 회원 마이그레이션 값 : `timerControl` 만 `CLASSIC`, 자동 숨김 꺼짐, 3초로 채웁니다. 언어 · 음량은 기존 저장값을 유지합니다.
+                        - `timerControl` 과 하위 필드는 `layout` 이 `CLASSIC` 이어도 null 로 응답하지 않습니다.
                         """)
                 .requestHeader(
                         headerWithName(HttpHeaders.AUTHORIZATION).description("액세스 토큰")
@@ -116,11 +124,16 @@ public class MemberDocumentTest extends BaseDocumentTest {
 
         private final RestDocumentationResponse responseDocument = response().responseBodyField(
                 fieldWithPath("language").type(STRING).description("언어 (ko : 한국어 / en : 영어)"),
-                fieldWithPath("volume").type(NUMBER).description("음량 (0 ~ 1, 소수점 1자리)"));
+                fieldWithPath("volume").type(NUMBER).description("음량 (0 ~ 1, 소수점 1자리)"),
+                fieldWithPath("timerControl").type(OBJECT).description("타이머 조작부 설정"),
+                fieldWithPath("timerControl.layout").type(STRING).description("레이아웃 (CLASSIC : 기존 UI / DOCK : 하단 도크 UI)"),
+                fieldWithPath("timerControl.autoHide").type(BOOLEAN).description("도크 자동 숨김 여부"),
+                fieldWithPath("timerControl.hideDelay").type(NUMBER).description("도크 자동 숨김 지연 시간(초, 1 ~ 5 정수)"));
 
         @Test
         void 회원_설정_조회_성공() {
-            MemberSettingsResponse response = new MemberSettingsResponse(Language.KO_KR, new BigDecimal("0.5"));
+            MemberSettingsResponse response = new MemberSettingsResponse(Language.KO_KR, new BigDecimal("0.5"),
+                    new TimerControlResponse(TimerControlLayout.DOCK, false, 3));
             doReturn(response).when(memberService).getSettings(EXIST_MEMBER_ID);
 
             var document = document("member/settings/get", 200)
@@ -142,27 +155,41 @@ public class MemberDocumentTest extends BaseDocumentTest {
                 .tag(Tag.MEMBER_API)
                 .summary("회원 설정 수정")
                 .description("""
-                        로그인한 회원의 언어 · 음량 설정을 수정합니다. 생략(null)한 값은 기존 값을 유지합니다.
+                        로그인한 회원의 언어 · 음량 · 타이머 조작부 설정을 수정합니다. 생략(null)한 값은 기존 값을 유지합니다.
                         - 사용자가 직접 언어를 선택했을 때만 호출합니다. 영어 링크로 접속했다는 이유만으로 호출하지 않습니다.
                         - 음량은 소수점 1자리로 반올림해 저장합니다. 슬라이더 연속 조작 시 debounce 후 호출을 권장합니다.
-                        - 지원하지 않는 언어 값이면 `400 MESSAGE_NOT_READABLE` 을 응답합니다.
+                        - `timerControl` 은 하위 필드 단위로 부분 수정합니다. 생략한 하위 필드는 기존 값을 유지합니다.
+                        - 지원하지 않는 언어 · 레이아웃 값이면 `400 MESSAGE_NOT_READABLE` 을 응답합니다.
+                        - 변경할 값이 하나도 없으면(`{}`, `{ "timerControl" : {} }` 포함) `400 EMPTY_MEMBER_SETTINGS` 를 응답합니다.
                         """)
                 .requestHeader(
                         headerWithName(HttpHeaders.AUTHORIZATION).description("액세스 토큰")
                 )
                 .requestBodyField(
                         fieldWithPath("language").type(STRING).description("언어 (ko : 한국어 / en : 영어)").optional(),
-                        fieldWithPath("volume").type(NUMBER).description("음량 (0 ~ 1)").optional()
+                        fieldWithPath("volume").type(NUMBER).description("음량 (0 ~ 1)").optional(),
+                        fieldWithPath("timerControl").type(OBJECT).description("타이머 조작부 설정").optional(),
+                        fieldWithPath("timerControl.layout").type(STRING)
+                                .description("레이아웃 (CLASSIC : 기존 UI / DOCK : 하단 도크 UI)").optional(),
+                        fieldWithPath("timerControl.autoHide").type(BOOLEAN).description("도크 자동 숨김 여부").optional(),
+                        fieldWithPath("timerControl.hideDelay").type(NUMBER)
+                                .description("도크 자동 숨김 지연 시간(초, 1 ~ 5 정수)").optional()
                 );
 
         private final RestDocumentationResponse responseDocument = response().responseBodyField(
                 fieldWithPath("language").type(STRING).description("변경 후 언어 (ko / en)"),
-                fieldWithPath("volume").type(NUMBER).description("변경 후 음량 (0 ~ 1, 소수점 1자리)"));
+                fieldWithPath("volume").type(NUMBER).description("변경 후 음량 (0 ~ 1, 소수점 1자리)"),
+                fieldWithPath("timerControl").type(OBJECT).description("변경 후 타이머 조작부 설정"),
+                fieldWithPath("timerControl.layout").type(STRING).description("변경 후 레이아웃 (CLASSIC / DOCK)"),
+                fieldWithPath("timerControl.autoHide").type(BOOLEAN).description("변경 후 도크 자동 숨김 여부"),
+                fieldWithPath("timerControl.hideDelay").type(NUMBER).description("변경 후 도크 자동 숨김 지연 시간(초)"));
 
         @Test
         void 회원_설정_수정_성공() {
-            MemberSettingsUpdateRequest request = new MemberSettingsUpdateRequest(Language.US_EN, 0.5);
-            MemberSettingsResponse response = new MemberSettingsResponse(Language.US_EN, new BigDecimal("0.5"));
+            MemberSettingsUpdateRequest request = new MemberSettingsUpdateRequest(Language.US_EN, 0.5,
+                    new TimerControlUpdateRequest(TimerControlLayout.DOCK, false, 3.0));
+            MemberSettingsResponse response = new MemberSettingsResponse(Language.US_EN, new BigDecimal("0.5"),
+                    new TimerControlResponse(TimerControlLayout.DOCK, false, 3));
             doReturn(response).when(memberService).updateSettings(EXIST_MEMBER_ID, request);
 
             var document = document("member/settings/patch", 200)
@@ -178,10 +205,12 @@ public class MemberDocumentTest extends BaseDocumentTest {
                     .then().statusCode(200);
         }
 
-        @EnumSource(value = ClientErrorCode.class, names = {"EMPTY_MEMBER_SETTINGS", "INVALID_MEMBER_VOLUME"})
+        @EnumSource(value = ClientErrorCode.class, names = {
+                "EMPTY_MEMBER_SETTINGS", "INVALID_MEMBER_VOLUME", "INVALID_TIMER_CONTROL_HIDE_DELAY"
+        })
         @ParameterizedTest
         void 회원_설정_수정_실패(ClientErrorCode errorCode) {
-            MemberSettingsUpdateRequest request = new MemberSettingsUpdateRequest(Language.US_EN, 1.5);
+            MemberSettingsUpdateRequest request = new MemberSettingsUpdateRequest(Language.US_EN, 1.5, null);
             doThrow(new DTClientErrorException(errorCode)).when(memberService)
                     .updateSettings(eq(EXIST_MEMBER_ID), any());
 
@@ -301,6 +330,11 @@ public class MemberDocumentTest extends BaseDocumentTest {
         private final RestDocumentationRequest requestDocument = request()
                 .tag(Tag.MEMBER_API)
                 .summary("토큰 갱신")
+                .description("""
+                        `refreshToken` 쿠키로 액세스 토큰과 리프레시 토큰을 재발급합니다.
+                        - `refreshToken` 쿠키가 없거나 비어 있거나, 서명·토큰 타입이 유효하지 않으면 `401 UNAUTHORIZED_MEMBER` 를 응답합니다.
+                        - `refreshToken` 이 만료되었으면 `401 EXPIRED_TOKEN` 을 응답합니다.
+                        """)
                 .requestCookie(
                         cookieWithName("refreshToken").description("리프레시 토큰")
                 );
@@ -319,14 +353,13 @@ public class MemberDocumentTest extends BaseDocumentTest {
             doReturn(responseCookie(EXIST_MEMBER_REFRESH_TOKEN, 500)).when(cookieManager)
                     .createCookie(any(), any(), any());
 
-            var document = document("member/logout", 204)
+            var document = document("member/reissue", 200)
                     .request(requestDocument)
                     .response(responseDocument)
                     .build();
 
             given(document)
-                    .headers(EXIST_MEMBER_HEADER)
-                    .cookie("refreshToken")
+                    .cookie("refreshToken", EXIST_MEMBER_REFRESH_TOKEN)
                     .when().post("/api/member/reissue")
                     .then().statusCode(200);
         }
@@ -342,7 +375,7 @@ public class MemberDocumentTest extends BaseDocumentTest {
                     .build();
 
             given(document)
-                    .cookie("refreshToken")
+                    .cookie("refreshToken", EXIST_MEMBER_REFRESH_TOKEN)
                     .when().post("/api/member/reissue")
                     .then().statusCode(errorCode.getStatus().value());
         }
@@ -354,43 +387,36 @@ public class MemberDocumentTest extends BaseDocumentTest {
         private final RestDocumentationRequest requestDocument = request()
                 .tag(Tag.MEMBER_API)
                 .summary("로그아웃")
+                .description("""
+                        `refreshToken` 쿠키를 만료(`Max-Age=0`)시키는 `Set-Cookie` 헤더와 함께 `204 No Content` 를 응답합니다.
+                        - 서버에 별도 토큰 상태를 저장하지 않으므로, 액세스 토큰 또는 `refreshToken` 쿠키가 없거나 만료된 상태여도 항상 `204 No Content` 로 멱등 처리합니다.
+                        """)
                 .requestHeader(
-                        headerWithName(HttpHeaders.AUTHORIZATION).description("액세스 토큰")
+                        headerWithName(HttpHeaders.AUTHORIZATION).description("액세스 토큰").optional()
                 )
                 .requestCookie(
-                        cookieWithName("refreshToken").description("리프레시 토큰")
+                        cookieWithName("refreshToken").description("리프레시 토큰").optional()
+                );
+
+        private final RestDocumentationResponse responseDocument = response()
+                .responseCookie(
+                        cookieWithName("refreshToken").description("만료 처리된 리프레시 토큰 (Max-Age=0)")
                 );
 
         @Test
         void 로그아웃_성공() {
-            doReturn(responseCookie(EXIST_MEMBER_REFRESH_TOKEN, 0)).when(cookieManager).createExpiredCookie(any());
+            doReturn(responseCookie("", 0)).when(cookieManager).createExpiredCookie(any());
 
             var document = document("member/logout", 204)
                     .request(requestDocument)
+                    .response(responseDocument)
                     .build();
 
             given(document)
                     .headers(EXIST_MEMBER_HEADER)
-                    .cookie("refreshToken")
+                    .cookie("refreshToken", EXIST_MEMBER_REFRESH_TOKEN)
                     .when().post("/api/member/logout")
                     .then().statusCode(204);
-        }
-
-        @EnumSource(value = ClientErrorCode.class, names = {"UNAUTHORIZED_MEMBER", "EXPIRED_TOKEN"})
-        @ParameterizedTest
-        void 로그아웃_실패(ClientErrorCode errorCode) {
-            doThrow(new DTClientErrorException(errorCode)).when(authService).logout(any(), any());
-
-            var document = document("member/logout", errorCode)
-                    .request(requestDocument)
-                    .response(ERROR_RESPONSE)
-                    .build();
-
-            given(document)
-                    .headers(EXIST_MEMBER_HEADER)
-                    .cookie("refreshToken")
-                    .when().post("/api/member/logout")
-                    .then().statusCode(errorCode.getStatus().value());
         }
     }
 }

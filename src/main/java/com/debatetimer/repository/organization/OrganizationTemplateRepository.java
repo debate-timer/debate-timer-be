@@ -28,4 +28,27 @@ public interface OrganizationTemplateRepository extends Repository<OrganizationT
     void updateLanguageByOrganizationId(@Param("organizationId") long organizationId,
                                         @Param("language") Language language,
                                         @Param("modifiedAt") LocalDateTime modifiedAt);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE OrganizationTemplateEntity t
+            SET t.name = :name, t.data = :data, t.modifiedAt = :modifiedAt
+            WHERE t.id = :id AND t.organization.id = :organizationId
+            """)
+    int update(@Param("organizationId") long organizationId,
+               @Param("id") long id,
+               @Param("name") String name,
+               @Param("data") String data,
+               @Param("modifiedAt") LocalDateTime modifiedAt);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            DELETE FROM OrganizationTemplateEntity t
+            WHERE t.id = :id AND t.organization.id = :organizationId
+            """)
+    int deleteByOrganizationIdAndId(@Param("organizationId") long organizationId, @Param("id") long id);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM OrganizationTemplateEntity t WHERE t.organization.id = :organizationId")
+    void deleteAllByOrganizationId(@Param("organizationId") long organizationId);
 }

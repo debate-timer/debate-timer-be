@@ -5,6 +5,9 @@ import lombok.Getter;
 @Getter
 public class OrganizationTemplate {
 
+    public static final int MAX_NAME_LENGTH = 255;
+    public static final int MAX_DATA_LENGTH = 8191;
+
     private final Long id;
     private final String name;
     private final String data;

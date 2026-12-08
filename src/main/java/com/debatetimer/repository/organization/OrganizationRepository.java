@@ -29,6 +29,10 @@ public interface OrganizationRepository extends Repository<OrganizationEntity, L
     OrganizationEntity save(OrganizationEntity organizationEntity);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM OrganizationEntity o WHERE o.id = :id")
+    int deleteById(@Param("id") long id);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
             UPDATE OrganizationEntity o
             SET o.name = :name, o.affiliation = :affiliation, o.iconPath = :iconPath,
