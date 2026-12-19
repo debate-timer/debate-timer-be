@@ -188,7 +188,7 @@ public class SharingService {
 
     /**
      * 청중은 서버 시각 기준 1초를 넘는 지연을 시계 차이로 보고 보정하지 않으므로,
-     * 보관 뒤 흐른 시간은 서버가 반영하고 서버 시각은 보내는 시각으로 담는다.
+     * 보관 뒤 흐른 시간 중 온전한 초는 서버가 반영하고, 남은 1초 미만은 서버 시각을 통해 청중이 보정하게 한다.
      */
     private void sendSnapshot(long roomId, @Nullable String sessionId, @Nullable String subscriptionId) {
         if (sessionId == null || subscriptionId == null) {
@@ -221,12 +221,16 @@ public class SharingService {
                 .filter(snapshot -> snapshot.version() != null);
     }
 
+    /**
+     * 보관 상태를 보관 시각부터 온전히 흐른 초만큼 진행한 상태로 만든다.
+     * 서버 시각은 보내는 시각이 아니라 그 초만큼 지난 시각으로 담아, 사회자가 그 시각에 보낸 상태 공유와 같게 한다.
+     * 남은 시간은 초 단위로 잘린 값이라 1초 미만을 남은 시간에서 빼면 오차가 커지므로, 1초 미만은 청중의 지연 보정에 맡긴다.
+     */
     private SharingResponse createSnapshotResponse(SyncSnapshot snapshot) {
-        Instant now = clock.instant();
-        // 사회자가 보낸 남은 시간은 이미 초 단위로 잘린 값이라, 흐른 시간은 내림으로 빼 실제보다 적게 보여주지 않는다
-        long elapsedSeconds = Duration.between(snapshot.relayedAt(), now).toSeconds();
+        long elapsedSeconds = Duration.between(snapshot.relayedAt(), clock.instant()).toSeconds();
+        Instant advancedAt = snapshot.relayedAt().plusSeconds(elapsedSeconds);
         TimerEventDataResponse data = new TimerEventDataResponse(snapshot.data().elapse(elapsedSeconds));
-        return new SharingResponse(TimerEventType.SYNC, snapshot.version(), now.toEpochMilli(), data);
+        return new SharingResponse(TimerEventType.SYNC, snapshot.version(), advancedAt.toEpochMilli(), data);
     }
 
     private void notifyActiveChairman(long roomId) {

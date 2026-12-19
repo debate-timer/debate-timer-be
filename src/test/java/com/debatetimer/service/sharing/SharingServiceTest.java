@@ -399,13 +399,18 @@ class SharingServiceTest {
         }
 
         @Test
-        void 흐른_시간은_초_단위로_내림해_반영한다() {
+        void 온전히_흐른_초만_남은_시간에서_빼고_서버_시각은_그만큼_지난_시각으로_담는다() {
             sharingService.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.SYNC, 1L));
+            long relayedAt = clock.millis();
             clock.advance(Duration.ofMillis(2_900));
 
             sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
 
-            assertThat(sentSnapshots(1).get(0).data().remainingTime()).isEqualTo(28L);
+            SharingResponse snapshot = sentSnapshots(1).get(0);
+            assertAll(
+                    () -> assertThat(snapshot.data().remainingTime()).isEqualTo(28L),
+                    () -> assertThat(snapshot.serverTime()).isEqualTo(relayedAt + 2_000L)
+            );
         }
 
         @Test
