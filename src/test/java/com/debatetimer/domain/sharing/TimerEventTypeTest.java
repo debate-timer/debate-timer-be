@@ -90,6 +90,22 @@ class TimerEventTypeTest {
     }
 
     @Nested
+    class ChangesTimerState {
+
+        @EnumSource(value = TimerEventType.class, names = {"NEXT", "BEFORE", "STOP", "PLAY", "RESET", "TEAM_SWITCH", "FINISHED", "ABORT"})
+        @ParameterizedTest
+        void 타이머_전환과_종료_이벤트는_타이머_상태를_바꾼다(TimerEventType eventType) {
+            assertThat(eventType.changesTimerState()).isTrue();
+        }
+
+        @EnumSource(value = TimerEventType.class, names = {"SYNC", "RECORDING_OPENED", "RECORDING_CLOSED", "CHAIRMAN_ABSENT"})
+        @ParameterizedTest
+        void 동기화와_녹음_사회자_부재_알림은_타이머_상태를_바꾸지_않는다(TimerEventType eventType) {
+            assertThat(eventType.changesTimerState()).isFalse();
+        }
+    }
+
+    @Nested
     class RequiresVersion {
 
         @EnumSource(value = TimerEventType.class, names = {"ABORT", "RECORDING_OPENED", "RECORDING_CLOSED"})
