@@ -38,7 +38,8 @@ soniox:
   api-key: ${SONIOX_API_KEY:}
   model: ${SONIOX_MODEL:stt-async-v5}
 
-# 다기기 녹음에서 턴마다 고른 오디오의 S3 보관. 꺼져 있거나 설정이 비어 있으면 저장하지 않고 전사만 한다
+# 다기기 녹음 턴 오디오의 S3 보관. 품질 순으로 전사를 시도하는 후보마다 전사 전에 올리므로, 전사에 실패한 후보도 남을 수 있다
+# 꺼져 있거나 설정이 비어 있으면 저장하지 않고 전사만 한다
 stt-audio:
   enabled: ${STT_AUDIO_ENABLED:false}
   bucket: ${STT_AUDIO_BUCKET:}

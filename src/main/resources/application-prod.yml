@@ -52,7 +52,8 @@ openai:
 soniox:
   api-key: ${secret.soniox.api_key:}
 
-# 다기기 녹음에서 턴마다 고른 오디오의 S3 보관. prod-secret.yml에 값이 없으면 저장하지 않는다
+# 다기기 녹음 턴 오디오의 S3 보관. 전사를 시도하는 후보마다 전사 전에 올리므로 전사에 실패한 후보도 남을 수 있다
+# prod-secret.yml에 값이 없으면 저장하지 않는다
 stt-audio:
   enabled: ${secret.stt_audio.enabled:false}
   bucket: ${secret.stt_audio.bucket:}
