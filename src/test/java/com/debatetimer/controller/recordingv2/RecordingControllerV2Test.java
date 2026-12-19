@@ -48,7 +48,7 @@ class RecordingControllerV2Test extends BaseControllerTest {
 
         @Test
         void 플래그가_있는_회원은_녹음_세션을_연다() {
-            memberFeatureFlagEntityGenerator.generate(member, FeatureFlag.MULTI_DEVICE_RECORDING);
+            memberFeatureFlagEntityGenerator.generate(member, FeatureFlag.TRANSCRIPT);
 
             RecordingSessionCreateResponseV2 response = createSession();
 
@@ -71,7 +71,7 @@ class RecordingControllerV2Test extends BaseControllerTest {
 
         @Test
         void 청중은_참가_코드로_참가해_로그인_없이_턴을_올린다() {
-            memberFeatureFlagEntityGenerator.generate(member, FeatureFlag.MULTI_DEVICE_RECORDING);
+            memberFeatureFlagEntityGenerator.generate(member, FeatureFlag.TRANSCRIPT);
             RecordingSessionCreateResponseV2 session = createSession();
 
             RecordingDeviceResponseV2 audience = given()
@@ -88,7 +88,7 @@ class RecordingControllerV2Test extends BaseControllerTest {
 
         @Test
         void 기기_토큰이_없으면_올릴_수_없다() {
-            memberFeatureFlagEntityGenerator.generate(member, FeatureFlag.MULTI_DEVICE_RECORDING);
+            memberFeatureFlagEntityGenerator.generate(member, FeatureFlag.TRANSCRIPT);
             RecordingSessionCreateResponseV2 session = createSession();
 
             upload(session.sessionKey(), null)
@@ -98,7 +98,7 @@ class RecordingControllerV2Test extends BaseControllerTest {
 
         @Test
         void 필수_폼_값이_없으면_올릴_수_없다() {
-            memberFeatureFlagEntityGenerator.generate(member, FeatureFlag.MULTI_DEVICE_RECORDING);
+            memberFeatureFlagEntityGenerator.generate(member, FeatureFlag.TRANSCRIPT);
             RecordingSessionCreateResponseV2 session = createSession();
 
             given()
@@ -114,7 +114,7 @@ class RecordingControllerV2Test extends BaseControllerTest {
 
         @Test
         void 사회자가_끝내면_종료_중_상태가_된다() {
-            memberFeatureFlagEntityGenerator.generate(member, FeatureFlag.MULTI_DEVICE_RECORDING);
+            memberFeatureFlagEntityGenerator.generate(member, FeatureFlag.TRANSCRIPT);
             RecordingSessionCreateResponseV2 session = createSession();
 
             given()
@@ -136,7 +136,7 @@ class RecordingControllerV2Test extends BaseControllerTest {
 
         @Test
         void 사회자가_취소하면_취소_상태가_된다() {
-            memberFeatureFlagEntityGenerator.generate(member, FeatureFlag.MULTI_DEVICE_RECORDING);
+            memberFeatureFlagEntityGenerator.generate(member, FeatureFlag.TRANSCRIPT);
             RecordingSessionCreateResponseV2 session = createSession();
 
             given()
