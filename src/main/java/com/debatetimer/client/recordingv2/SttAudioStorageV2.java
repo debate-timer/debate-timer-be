@@ -11,7 +11,7 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 /**
- * 턴마다 고른 후보 오디오를 S3에 보관한다. V1과 같은 버킷을 쓰되 경로 접두사를 나눠 섞이지 않게 한다.
+ * 턴마다 고른 후보 오디오를 S3에 보관한다. 이전 단일 기기 전사의 보관 경로와 섞이지 않도록 경로 접두사에 -v2를 붙인다.
  * 이미 백그라운드 스레드에서 호출되므로 바로 올리고, 실패하면 기록만 남기고 전사는 계속한다.
  */
 @Slf4j

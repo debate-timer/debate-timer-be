@@ -3,7 +3,7 @@ package com.debatetimer.client.storage;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * 토론 기록 Soniox 모드 발언 구간 오디오의 S3 보관 설정. 꺼져 있거나 값이 비어 있어도 앱은 뜨고, 저장만 하지 않는다.
+ * 다기기 녹음에서 턴마다 고른 오디오의 S3 보관 설정. 꺼져 있거나 값이 비어 있어도 앱은 뜨고, 저장만 하지 않는다.
  */
 @ConfigurationProperties(prefix = "stt-audio")
 public record SttAudioStorageProperties(
