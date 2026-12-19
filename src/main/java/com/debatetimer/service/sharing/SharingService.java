@@ -195,7 +195,7 @@ public class SharingService {
             return;
         }
         try {
-            sharingRoomRegistry.runExclusively(roomId, () -> sharingRoomRegistry.findSnapshot(roomId)
+            sharingRoomRegistry.runExclusively(roomId, () -> findSendableSnapshot(roomId)
                     .ifPresent(snapshot -> subscriptionMessageSender.send(
                             sessionId,
                             subscriptionId,
@@ -205,6 +205,20 @@ public class SharingService {
         } catch (RuntimeException exception) {
             log.warn("공유 현재 상태를 새 청중에게 보내지 못했습니다: roomId={}", roomId, exception);
         }
+    }
+
+    /**
+     * 보낼 수 있는 보관 상태를 찾는다.
+     * - 입장 처리 중 사회자 연결이 끊겼을 수 있어, 보내기 직전에 활성 사회자를 다시 확인한다.
+     * - 새 청중의 구독으로 직접 보내는 메시지는 룸 채널 중계와 도착 순서가 보장되지 않는다.
+     *   버전이 없으면 청중이 뒤늦게 도착한 보관 상태를 걸러낼 수 없으므로 보내지 않는다.
+     */
+    private Optional<SyncSnapshot> findSendableSnapshot(long roomId) {
+        if (!chairmanSessionRegistry.hasActiveChairman(roomId)) {
+            return Optional.empty();
+        }
+        return sharingRoomRegistry.findSnapshot(roomId)
+                .filter(snapshot -> snapshot.version() != null);
     }
 
     private SharingResponse createSnapshotResponse(SyncSnapshot snapshot) {

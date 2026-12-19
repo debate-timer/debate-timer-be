@@ -528,6 +528,47 @@ class SharingServiceTest {
         }
 
         @Test
+        void 버전이_없는_현재_상태는_도착_순서를_가릴_수_없으므로_보내지_않는다() {
+            sharingService.share(ROOM_ID, CHAIRMAN, new SharingRequest(
+                    TimerEventType.SYNC,
+                    null,
+                    new TimerEventInfoRequest(CustomizeBoxType.NORMAL, null, 0, 30, true, null, null)
+            ));
+
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
+
+            assertAll(
+                    () -> sentSnapshots(0),
+                    () -> assertThat(sentChairmanNotices(1)).hasSize(1)
+            );
+        }
+
+        @Test
+        void 사회자_확인_뒤_보내기_전에_사회자_연결이_끊기면_현재_상태를_보내지_않는다() {
+            ChairmanSessionRegistry releasingRegistry = new ChairmanSessionRegistry(clock) {
+                private boolean released;
+
+                @Override
+                public synchronized boolean hasActiveChairman(long roomId) {
+                    boolean active = super.hasActiveChairman(roomId);
+                    if (active && !released) {
+                        released = true;
+                        release(SIMP_SESSION); // 입장 처리의 첫 확인 직후 사회자 연결이 끊긴 상황
+                    }
+                    return active;
+                }
+            };
+            SharingService service = new SharingService(sharingRoomRegistry, releasingRegistry, sharingLogService,
+                    messagingTemplate, subscriptionMessageSender, clock);
+            service.startChairman(ROOM_ID, CHAIRMAN, SIMP_SESSION);
+            service.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.SYNC, 1L));
+
+            service.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
+
+            sentSnapshots(0);
+        }
+
+        @Test
         void 구독_식별자를_알_수_없으면_현재_상태를_보내지_않고_사회자에게만_요청한다() {
             sharingService.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.SYNC, 1L));
 
