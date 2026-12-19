@@ -209,7 +209,8 @@ public class SharingService {
 
     private SharingResponse createSnapshotResponse(SyncSnapshot snapshot) {
         Instant now = clock.instant();
-        long elapsedSeconds = Math.round(Duration.between(snapshot.relayedAt(), now).toMillis() / 1000.0);
+        // 사회자가 보낸 남은 시간은 이미 초 단위로 잘린 값이라, 흐른 시간은 내림으로 빼 실제보다 적게 보여주지 않는다
+        long elapsedSeconds = Duration.between(snapshot.relayedAt(), now).toSeconds();
         TimerEventDataResponse data = new TimerEventDataResponse(snapshot.data().elapse(elapsedSeconds));
         return new SharingResponse(TimerEventType.SYNC, snapshot.version(), now.toEpochMilli(), data);
     }

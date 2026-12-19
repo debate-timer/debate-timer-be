@@ -399,6 +399,16 @@ class SharingServiceTest {
         }
 
         @Test
+        void 흐른_시간은_초_단위로_내림해_반영한다() {
+            sharingService.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.SYNC, 1L));
+            clock.advance(Duration.ofMillis(2_900));
+
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
+
+            assertThat(sentSnapshots(1).get(0).data().remainingTime()).isEqualTo(28L);
+        }
+
+        @Test
         void 정지_상태의_현재_상태는_시간이_흘러도_그대로_보낸다() {
             sharingService.share(ROOM_ID, CHAIRMAN, new SharingRequest(
                     TimerEventType.SYNC,
