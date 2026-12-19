@@ -73,7 +73,7 @@ public class RoomSubscribeInterceptor implements ExecutorChannelInterceptor {
         }
 
         if (destination.startsWith(AUDIENCE_SUBSCRIBE_PREFIX)) {
-            handleAudienceSubscribe(destination);
+            handleAudienceSubscribe(accessor, destination);
         }
     }
 
@@ -90,9 +90,12 @@ public class RoomSubscribeInterceptor implements ExecutorChannelInterceptor {
         sharingService.startChairman(roomId, chairmanSessionId, accessor.getSessionId());
     }
 
-    private void handleAudienceSubscribe(String destination) {
+    /**
+     * 새 청중의 구독에만 현재 상태를 보낼 수 있도록 세션·구독 식별자를 함께 넘긴다.
+     */
+    private void handleAudienceSubscribe(SimpMessageHeaderAccessor accessor, String destination) {
         long roomId = parseRoomId(destination, AUDIENCE_SUBSCRIBE_PREFIX);
-        sharingService.joinAudience(roomId);
+        sharingService.joinAudience(roomId, accessor.getSessionId(), accessor.getSubscriptionId());
     }
 
     private long parseRoomId(String destination, String prefix) {

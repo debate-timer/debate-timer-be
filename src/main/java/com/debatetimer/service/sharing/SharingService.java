@@ -1,5 +1,6 @@
 package com.debatetimer.service.sharing;
 
+import com.debatetimer.config.sharing.SubscriptionMessageSender;
 import com.debatetimer.domain.sharing.TimerEvent;
 import com.debatetimer.domain.sharing.TimerEventType;
 import com.debatetimer.dto.sharing.request.ChairmanSharingRequest;
@@ -9,6 +10,7 @@ import com.debatetimer.dto.sharing.response.RecordingJoinResponse;
 import com.debatetimer.dto.sharing.response.SharingResponse;
 import com.debatetimer.dto.sharing.response.TimerEventDataResponse;
 import com.debatetimer.service.sharing.SharingRoomRegistry.SyncSnapshot;
+import jakarta.annotation.Nullable;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -29,6 +31,7 @@ public class SharingService {
     private final ChairmanSessionRegistry chairmanSessionRegistry;
     private final SharingLogService sharingLogService;
     private final SimpMessageSendingOperations messagingTemplate;
+    private final SubscriptionMessageSender subscriptionMessageSender;
     private final Clock clock;
 
     @Autowired
@@ -36,9 +39,11 @@ public class SharingService {
             SharingRoomRegistry sharingRoomRegistry,
             ChairmanSessionRegistry chairmanSessionRegistry,
             SharingLogService sharingLogService,
-            SimpMessageSendingOperations messagingTemplate
+            SimpMessageSendingOperations messagingTemplate,
+            SubscriptionMessageSender subscriptionMessageSender
     ) {
-        this(sharingRoomRegistry, chairmanSessionRegistry, sharingLogService, messagingTemplate, Clock.systemUTC());
+        this(sharingRoomRegistry, chairmanSessionRegistry, sharingLogService, messagingTemplate,
+                subscriptionMessageSender, Clock.systemUTC());
     }
 
     SharingService(
@@ -46,12 +51,14 @@ public class SharingService {
             ChairmanSessionRegistry chairmanSessionRegistry,
             SharingLogService sharingLogService,
             SimpMessageSendingOperations messagingTemplate,
+            SubscriptionMessageSender subscriptionMessageSender,
             Clock clock
     ) {
         this.sharingRoomRegistry = sharingRoomRegistry;
         this.chairmanSessionRegistry = chairmanSessionRegistry;
         this.sharingLogService = sharingLogService;
         this.messagingTemplate = messagingTemplate;
+        this.subscriptionMessageSender = subscriptionMessageSender;
         this.clock = clock;
     }
 
@@ -133,12 +140,13 @@ public class SharingService {
      * 새 청중에게 보여줄 상태를 준비한다.
      * - 종료·중단된 룸이면 청중에게 종료(FINISHED)·중단(ABORT)을 알린다.
      * - 활성 사회자가 없으면 청중에게 사회자 부재를 알린다.
-     * - 그 외에는 보관한 마지막 현재 상태가 있으면 보관 뒤 흐른 시간을 반영해 바로 보내고, 사회자에게 현재 상태 공유를 요청한다.
-     *   보관한 상태는 원래 버전을 그대로 담으므로, 이미 더 새로운 상태를 받은 청중은 무시한다.
+     * - 그 외에는 보관한 마지막 현재 상태가 있으면 보관 뒤 흐른 시간을 반영해 새 청중의 구독에만 바로 보내고,
+     *   사회자에게 현재 상태 공유를 요청한다. 보관한 상태는 원래 버전을 담으므로, 사회자의 응답이 먼저 도착하면 청중이 무시한다.
+     *   보관한 상태를 보내지 못해도 사회자에게 요청은 보낸다.
      * 사회자의 응답은 룸 전체로 중계되므로, 짧은 간격의 뒤따르는 요청은 직전 요청의 응답이 대신한다.
      * 그래서 룸별 최소 간격 안의 요청은 보내지 않는다.
      */
-    public void joinAudience(long roomId) {
+    public void joinAudience(long roomId, @Nullable String sessionId, @Nullable String subscriptionId) {
         Optional<TimerEventType> endEvent = sharingRoomRegistry.findEndEvent(roomId);
         if (endEvent.isPresent()) {
             messagingTemplate.convertAndSend(ROOM_CHANNEL_PREFIX + roomId, new SharingResponse(endEvent.get()));
@@ -150,7 +158,7 @@ public class SharingService {
                     new SharingResponse(TimerEventType.CHAIRMAN_ABSENT));
             return;
         }
-        sendSnapshot(roomId);
+        sendSnapshot(roomId, sessionId, subscriptionId);
         if (!sharingRoomRegistry.tryAcquireSyncRequest(roomId)) {
             return;
         }
@@ -182,12 +190,21 @@ public class SharingService {
      * 청중은 서버 시각 기준 1초를 넘는 지연을 시계 차이로 보고 보정하지 않으므로,
      * 보관 뒤 흐른 시간은 서버가 반영하고 서버 시각은 보내는 시각으로 담는다.
      */
-    private void sendSnapshot(long roomId) {
-        sharingRoomRegistry.runExclusively(roomId, () -> sharingRoomRegistry.findSnapshot(roomId)
-                .ifPresent(snapshot -> messagingTemplate.convertAndSend(
-                        ROOM_CHANNEL_PREFIX + roomId,
-                        createSnapshotResponse(snapshot)
-                )));
+    private void sendSnapshot(long roomId, @Nullable String sessionId, @Nullable String subscriptionId) {
+        if (sessionId == null || subscriptionId == null) {
+            return;
+        }
+        try {
+            sharingRoomRegistry.runExclusively(roomId, () -> sharingRoomRegistry.findSnapshot(roomId)
+                    .ifPresent(snapshot -> subscriptionMessageSender.send(
+                            sessionId,
+                            subscriptionId,
+                            ROOM_CHANNEL_PREFIX + roomId,
+                            createSnapshotResponse(snapshot)
+                    )));
+        } catch (RuntimeException exception) {
+            log.warn("공유 현재 상태를 새 청중에게 보내지 못했습니다: roomId={}", roomId, exception);
+        }
     }
 
     private SharingResponse createSnapshotResponse(SyncSnapshot snapshot) {

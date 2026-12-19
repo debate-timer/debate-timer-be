@@ -60,6 +60,7 @@ class RoomSubscribeInterceptorTest extends BaseStompTest {
         sharingRoomRegistry.reopen(ROOM_ID);
         sharingRoomRegistry.resetVersion(ROOM_ID);
         sharingRoomRegistry.resetSyncRequest(ROOM_ID);
+        sharingRoomRegistry.clearSnapshot(ROOM_ID);
         chairmanSessionRegistry.remove(ROOM_ID);
     }
 
@@ -391,6 +392,36 @@ class RoomSubscribeInterceptorTest extends BaseStompTest {
             Thread.sleep(1000L);
             assertThat(chairmanSessionRegistry.isActive(ROOM_ID, chairmanSessionId)).isTrue();
             ownerSession.disconnect();
+        }
+    }
+
+    @Nested
+    class AudienceSnapshot {
+
+        @Test
+        void 직전_현재_상태가_있으면_새로_구독한_청중에게만_보낸다() throws InterruptedException {
+            subscribeChairman(new QueueFrameHandler<>(ChairmanSharingRequest.class));
+            assertThat(awaitActiveChairman(true, 3L)).isTrue();
+            QueueFrameHandler<SharingResponse> existingAudienceHandler = new QueueFrameHandler<>(SharingResponse.class);
+            stompSession.subscribe("/room/" + ROOM_ID, existingAudienceHandler);
+            StompHeaders headers = headerGenerator.generateChairmanTokenHeader("/app/event/" + ROOM_ID, owner,
+                    chairmanSessionId);
+            stompSession.send(headers, new SharingRequest(TimerEventType.SYNC, 100L,
+                    new TimerEventInfoRequest(CustomizeBoxType.NORMAL, null, 0, 30, true, null, null)));
+            SharingResponse relayed = existingAudienceHandler.poll(3L);
+
+            QueueFrameHandler<SharingResponse> newAudienceHandler = new QueueFrameHandler<>(SharingResponse.class);
+            stompSession.subscribe("/room/" + ROOM_ID, newAudienceHandler);
+
+            SharingResponse snapshot = newAudienceHandler.poll(3L);
+            assertAll(
+                    () -> assertThat(relayed.version()).isEqualTo(100L),
+                    () -> assertThat(snapshot.eventType()).isEqualTo(TimerEventType.SYNC),
+                    () -> assertThat(snapshot.version()).isEqualTo(100L),
+                    () -> assertThat(snapshot.serverTime()).isNotNull(),
+                    () -> assertThat(snapshot.data().remainingTime()).isEqualTo(30L),
+                    () -> assertThat(existingAudienceHandler.poll(1L)).isNull()
+            );
         }
     }
 
