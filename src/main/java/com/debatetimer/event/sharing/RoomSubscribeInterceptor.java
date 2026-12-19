@@ -92,10 +92,15 @@ public class RoomSubscribeInterceptor implements ExecutorChannelInterceptor {
 
     /**
      * 새 청중의 구독에만 현재 상태를 보낼 수 있도록 세션·구독 식별자를 함께 넘긴다.
+     * 룸 이벤트는 정규 목적지(/room/{roomId})로만 중계되므로, 다른 표기(/room/01 등)로 구독하면 이후 갱신을 받지 못한다.
+     * 그런 구독에는 고쳐지지 않을 현재 상태를 보내지 않도록 구독 식별자를 넘기지 않는다.
      */
     private void handleAudienceSubscribe(SimpMessageHeaderAccessor accessor, String destination) {
         long roomId = parseRoomId(destination, AUDIENCE_SUBSCRIBE_PREFIX);
-        sharingService.joinAudience(roomId, accessor.getSessionId(), accessor.getSubscriptionId());
+        String subscriptionId = destination.equals(AUDIENCE_SUBSCRIBE_PREFIX + roomId)
+                ? accessor.getSubscriptionId()
+                : null;
+        sharingService.joinAudience(roomId, accessor.getSessionId(), subscriptionId);
     }
 
     private long parseRoomId(String destination, String prefix) {

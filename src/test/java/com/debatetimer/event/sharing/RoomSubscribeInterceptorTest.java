@@ -407,7 +407,7 @@ class RoomSubscribeInterceptorTest extends BaseStompTest {
             StompHeaders headers = headerGenerator.generateChairmanTokenHeader("/app/event/" + ROOM_ID, owner,
                     chairmanSessionId);
             stompSession.send(headers, new SharingRequest(TimerEventType.SYNC, 100L,
-                    new TimerEventInfoRequest(CustomizeBoxType.NORMAL, null, 0, 30, true, null, null)));
+                    new TimerEventInfoRequest(CustomizeBoxType.NORMAL, null, 0, 30, false, null, null)));
             SharingResponse relayed = existingAudienceHandler.poll(3L);
 
             QueueFrameHandler<SharingResponse> newAudienceHandler = new QueueFrameHandler<>(SharingResponse.class);
@@ -422,6 +422,24 @@ class RoomSubscribeInterceptorTest extends BaseStompTest {
                     () -> assertThat(snapshot.data().remainingTime()).isEqualTo(30L),
                     () -> assertThat(existingAudienceHandler.poll(1L)).isNull()
             );
+        }
+
+        @Test
+        void 정규_목적지가_아닌_룸_표기로_구독한_청중에게는_현재_상태를_보내지_않는다() throws InterruptedException {
+            subscribeChairman(new QueueFrameHandler<>(ChairmanSharingRequest.class));
+            assertThat(awaitActiveChairman(true, 3L)).isTrue();
+            QueueFrameHandler<SharingResponse> existingAudienceHandler = new QueueFrameHandler<>(SharingResponse.class);
+            stompSession.subscribe("/room/" + ROOM_ID, existingAudienceHandler);
+            StompHeaders headers = headerGenerator.generateChairmanTokenHeader("/app/event/" + ROOM_ID, owner,
+                    chairmanSessionId);
+            stompSession.send(headers, new SharingRequest(TimerEventType.SYNC, 100L,
+                    new TimerEventInfoRequest(CustomizeBoxType.NORMAL, null, 0, 30, false, null, null)));
+            assertThat(existingAudienceHandler.poll(3L)).isNotNull();
+
+            QueueFrameHandler<SharingResponse> nonCanonicalHandler = new QueueFrameHandler<>(SharingResponse.class);
+            stompSession.subscribe("/room/0" + ROOM_ID, nonCanonicalHandler);
+
+            assertThat(nonCanonicalHandler.poll(2L)).isNull();
         }
     }
 
