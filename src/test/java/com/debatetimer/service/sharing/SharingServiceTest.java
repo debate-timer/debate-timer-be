@@ -358,6 +358,106 @@ class SharingServiceTest {
     }
 
     @Nested
+    class JoinAudienceWithSnapshot {
+
+        @BeforeEach
+        void startChairman() {
+            sharingService.startChairman(ROOM_ID, CHAIRMAN, SIMP_SESSION);
+        }
+
+        @Test
+        void 직전_현재_상태가_있으면_흐른_시간을_반영해_바로_보내고_사회자에게도_요청한다() {
+            sharingService.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.SYNC, 1L));
+            clock.advance(Duration.ofSeconds(3));
+
+            sharingService.joinAudience(ROOM_ID);
+
+            SharingResponse snapshot = sentResponses(2).get(1);
+            assertAll(
+                    () -> assertThat(snapshot.eventType()).isEqualTo(TimerEventType.SYNC),
+                    () -> assertThat(snapshot.version()).isEqualTo(1L),
+                    () -> assertThat(snapshot.serverTime()).isEqualTo(clock.millis()),
+                    () -> assertThat(snapshot.data().remainingTime()).isEqualTo(27L),
+                    () -> assertThat(snapshot.data().isRunning()).isTrue(),
+                    () -> assertThat(sentChairmanNotices(1).get(0)).isEqualTo(ChairmanSharingRequest.syncRequest(ROOM_ID))
+            );
+        }
+
+        @Test
+        void 정지_상태의_현재_상태는_시간이_흘러도_그대로_보낸다() {
+            sharingService.share(ROOM_ID, CHAIRMAN, new SharingRequest(
+                    TimerEventType.SYNC,
+                    1L,
+                    new TimerEventInfoRequest(CustomizeBoxType.NORMAL, null, 0, 30, false, null, null)
+            ));
+            clock.advance(Duration.ofSeconds(3));
+
+            sharingService.joinAudience(ROOM_ID);
+
+            assertThat(sentResponses(2).get(1).data().remainingTime()).isEqualTo(30L);
+        }
+
+        @Test
+        void 현재_상태_뒤에_상태를_바꾸는_이벤트를_중계했으면_보내지_않는다() {
+            sharingService.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.SYNC, 1L));
+            sharingService.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.STOP, 2L));
+
+            sharingService.joinAudience(ROOM_ID);
+
+            assertThat(sentResponses(2)).extracting(SharingResponse::eventType)
+                    .containsExactly(TimerEventType.SYNC, TimerEventType.STOP);
+        }
+
+        @Test
+        void 새_사회자가_공유를_시작하면_이전_사회자의_현재_상태를_보내지_않는다() {
+            sharingService.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.SYNC, 1L));
+            sharingService.startChairman(ROOM_ID, "tab-b", "simp-2");
+
+            sharingService.joinAudience(ROOM_ID);
+
+            assertThat(sentResponses(1).get(0).eventType()).isEqualTo(TimerEventType.SYNC);
+        }
+
+        @Test
+        void 유지_시간이_지난_현재_상태는_보내지_않는다() {
+            sharingService.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.SYNC, 1L));
+            clock.advance(SharingRoomRegistry.SNAPSHOT_MAX_AGE);
+
+            sharingService.joinAudience(ROOM_ID);
+
+            assertAll(
+                    () -> assertThat(sentResponses(1)).hasSize(1),
+                    () -> assertThat(sentChairmanNotices(1)).hasSize(1)
+            );
+        }
+
+        @Test
+        void 활성_사회자가_없으면_현재_상태_대신_사회자_부재를_알린다() {
+            sharingService.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.SYNC, 1L));
+            sharingService.leave(SIMP_SESSION);
+
+            sharingService.joinAudience(ROOM_ID);
+
+            assertThat(sentResponses(2)).extracting(SharingResponse::eventType)
+                    .containsExactly(TimerEventType.SYNC, TimerEventType.CHAIRMAN_ABSENT);
+        }
+
+        @Test
+        void 상태_공유_요청_간격_안에_입장한_청중에게도_현재_상태를_보낸다() {
+            sharingService.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.SYNC, 1L));
+
+            sharingService.joinAudience(ROOM_ID);
+            sharingService.joinAudience(ROOM_ID);
+
+            assertAll(
+                    () -> assertThat(sentResponses(3)).extracting(SharingResponse::version)
+                            .containsExactly(1L, 1L, 1L),
+                    () -> assertThat(sentChairmanNotices(1)).hasSize(1)
+            );
+        }
+    }
+
+    @Nested
     class JoinAudience {
 
         @Test
