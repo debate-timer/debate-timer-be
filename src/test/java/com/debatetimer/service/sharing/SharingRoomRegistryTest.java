@@ -355,7 +355,7 @@ class SharingRoomRegistryTest {
 
         @Test
         void 보관한_현재_상태를_보관한_시각과_함께_알려준다() {
-            sharingRoomRegistry.saveSnapshot(1L, 100L, data);
+            sharingRoomRegistry.saveSnapshot(1L, 100L, data, clock.instant());
 
             SyncSnapshot snapshot = sharingRoomRegistry.findSnapshot(1L).orElseThrow();
 
@@ -373,7 +373,7 @@ class SharingRoomRegistryTest {
 
         @Test
         void 유지_시간_직전까지는_현재_상태를_알려준다() {
-            sharingRoomRegistry.saveSnapshot(1L, 100L, data);
+            sharingRoomRegistry.saveSnapshot(1L, 100L, data, clock.instant());
             clock.advance(SharingRoomRegistry.SNAPSHOT_MAX_AGE.minusMillis(1));
 
             assertThat(sharingRoomRegistry.findSnapshot(1L)).isPresent();
@@ -381,7 +381,7 @@ class SharingRoomRegistryTest {
 
         @Test
         void 유지_시간이_지나면_현재_상태를_알려주지_않는다() {
-            sharingRoomRegistry.saveSnapshot(1L, 100L, data);
+            sharingRoomRegistry.saveSnapshot(1L, 100L, data, clock.instant());
             clock.advance(SharingRoomRegistry.SNAPSHOT_MAX_AGE);
 
             assertThat(sharingRoomRegistry.findSnapshot(1L)).isEmpty();
@@ -389,7 +389,7 @@ class SharingRoomRegistryTest {
 
         @Test
         void 지운_현재_상태는_알려주지_않는다() {
-            sharingRoomRegistry.saveSnapshot(1L, 100L, data);
+            sharingRoomRegistry.saveSnapshot(1L, 100L, data, clock.instant());
 
             sharingRoomRegistry.clearSnapshot(1L);
 
@@ -398,9 +398,9 @@ class SharingRoomRegistryTest {
 
         @Test
         void 유지_시간이_지난_현재_상태만_제거한다() {
-            sharingRoomRegistry.saveSnapshot(1L, 100L, data);
+            sharingRoomRegistry.saveSnapshot(1L, 100L, data, clock.instant());
             clock.advance(Duration.ofSeconds(5));
-            sharingRoomRegistry.saveSnapshot(2L, 200L, data);
+            sharingRoomRegistry.saveSnapshot(2L, 200L, data, clock.instant());
             clock.advance(SharingRoomRegistry.SNAPSHOT_MAX_AGE.minusSeconds(1));
 
             sharingRoomRegistry.removeExpired();

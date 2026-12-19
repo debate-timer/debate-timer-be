@@ -132,9 +132,10 @@ public class SharingRoomRegistry {
     /**
      * 룸에 마지막으로 중계한 현재 상태(SYNC)를 중계한 시각과 함께 보관한다.
      * 새 청중이 사회자의 응답을 기다리지 않고 바로 화면을 띄울 수 있게 한다.
+     * 중계 응답에 담은 서버 시각과 같은 시각을 받아, 이후 흐른 시간을 같은 기준으로 계산한다.
      */
-    public void saveSnapshot(long roomId, @Nullable Long version, TimerEventData data) {
-        lastSnapshots.put(roomId, new SyncSnapshot(data, version, clock.instant()));
+    public void saveSnapshot(long roomId, @Nullable Long version, TimerEventData data, Instant relayedAt) {
+        lastSnapshots.put(roomId, new SyncSnapshot(data, version, relayedAt));
     }
 
     /**

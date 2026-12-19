@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -16,6 +17,7 @@ import com.debatetimer.domain.customize.CustomizeBoxType;
 import com.debatetimer.domain.sharing.ChairmanNoticeType;
 import com.debatetimer.domain.sharing.TimerEventType;
 import com.debatetimer.dto.sharing.request.ChairmanSharingRequest;
+import com.debatetimer.dto.sharing.request.RecordingJoinRequest;
 import com.debatetimer.dto.sharing.request.SharingRequest;
 import com.debatetimer.dto.sharing.request.TimerEventInfoRequest;
 import com.debatetimer.dto.sharing.response.SharingResponse;
@@ -406,6 +408,36 @@ class SharingServiceTest {
 
             assertThat(sentResponses(2)).extracting(SharingResponse::eventType)
                     .containsExactly(TimerEventType.SYNC, TimerEventType.STOP);
+        }
+
+        @Test
+        void 녹음_참여_이벤트는_타이머_상태를_바꾸지_않으므로_현재_상태를_유지한다() {
+            sharingService.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.SYNC, 1L));
+            sharingService.share(ROOM_ID, CHAIRMAN, new SharingRequest(
+                    TimerEventType.RECORDING_OPENED, 2L, null, new RecordingJoinRequest("session-key", "join-code")));
+
+            assertThat(sharingRoomRegistry.findSnapshot(ROOM_ID)).isPresent();
+        }
+
+        @Test
+        void 타이머_상태를_바꾸는_이벤트의_중계에_실패해도_이전_현재_상태를_지운다() {
+            sharingService.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.SYNC, 1L));
+            doThrow(new IllegalStateException("broker failure")).when(messagingTemplate).convertAndSend(
+                    eq("/room/" + ROOM_ID),
+                    argThat((SharingResponse response) -> response.eventType() == TimerEventType.STOP)
+            );
+
+            assertThatThrownBy(() -> sharingService.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.STOP, 2L)))
+                    .isInstanceOf(IllegalStateException.class);
+            assertThat(sharingRoomRegistry.findSnapshot(ROOM_ID)).isEmpty();
+        }
+
+        @Test
+        void 현재_상태는_중계_응답의_서버_시각과_같은_시각으로_보관한다() {
+            sharingService.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.SYNC, 1L));
+
+            assertThat(sharingRoomRegistry.findSnapshot(ROOM_ID).orElseThrow().relayedAt().toEpochMilli())
+                    .isEqualTo(sentResponses(1).get(0).serverTime());
         }
 
         @Test

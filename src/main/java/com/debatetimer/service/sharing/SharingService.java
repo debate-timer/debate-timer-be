@@ -65,7 +65,8 @@ public class SharingService {
      * - 녹음 참여 이벤트는 사회자가 보낸 다기기 녹음 참가 정보를 함께 담아 중계한다.
      * - 중단된 룸은 사회자가 다시 공유를 시작하기 전까지 어떤 이벤트도 중계하지 않아, 늦게 도착한 이벤트가 공유를 되살리지 않게 한다.
      * - 이미 정상 종료된 룸에 늦게 도착한 중단은 종료 사유를 바꾸지 않도록 버린다.
-     * - 중계한 현재 상태(SYNC)는 새 청중에게 바로 보여줄 수 있도록 보관하고, 상태를 바꾸는 다른 이벤트를 중계하면 지운다.
+     * - 중계한 현재 상태(SYNC)는 새 청중에게 바로 보여줄 수 있도록 보관한다. 타이머 상태를 바꾸는 이벤트는 중계하기 전에
+     *   보관한 상태를 지워, 중계에 실패해도 바뀌기 전 상태가 새 청중에게 가지 않게 한다.
      */
     public void share(long roomId, String chairmanSessionId, SharingRequest request) {
         TimerEvent timerEvent = request.toTimerEvent();
@@ -88,8 +89,15 @@ public class SharingService {
             }
 
             updateRoomStatus(roomId, timerEvent.getEventType());
-            messagingTemplate.convertAndSend(ROOM_CHANNEL_PREFIX + roomId, createResponse(request, timerEvent));
-            updateSnapshot(roomId, request.version(), timerEvent);
+            if (timerEvent.getEventType().changesTimerState()) {
+                sharingRoomRegistry.clearSnapshot(roomId);
+            }
+            Instant relayedAt = clock.instant();
+            messagingTemplate.convertAndSend(ROOM_CHANNEL_PREFIX + roomId,
+                    createResponse(request, timerEvent, relayedAt));
+            if (timerEvent.getEventType().isSync()) {
+                sharingRoomRegistry.saveSnapshot(roomId, request.version(), timerEvent.getTimerEventData(), relayedAt);
+            }
             logRecordingEvent(roomId, request, "relayed");
             recordSharingLog(roomId, timerEvent);
         });
@@ -170,14 +178,6 @@ public class SharingService {
         return claim;
     }
 
-    private void updateSnapshot(long roomId, Long version, TimerEvent timerEvent) {
-        if (timerEvent.getEventType().isSync()) {
-            sharingRoomRegistry.saveSnapshot(roomId, version, timerEvent.getTimerEventData());
-            return;
-        }
-        sharingRoomRegistry.clearSnapshot(roomId);
-    }
-
     /**
      * 청중은 서버 시각 기준 1초를 넘는 지연을 시계 차이로 보고 보정하지 않으므로,
      * 보관 뒤 흐른 시간은 서버가 반영하고 서버 시각은 보내는 시각으로 담는다.
@@ -205,7 +205,7 @@ public class SharingService {
                 ));
     }
 
-    private SharingResponse createResponse(SharingRequest request, TimerEvent timerEvent) {
+    private SharingResponse createResponse(SharingRequest request, TimerEvent timerEvent, Instant relayedAt) {
         TimerEventDataResponse data = Optional.ofNullable(timerEvent.getTimerEventData())
                 .map(TimerEventDataResponse::new)
                 .orElse(null);
@@ -214,7 +214,7 @@ public class SharingService {
                 .filter(ignored -> request.eventType().requiresRecording())
                 .map(RecordingJoinResponse::new)
                 .orElse(null);
-        return new SharingResponse(request.eventType(), request.version(), clock.millis(), data, recording);
+        return new SharingResponse(request.eventType(), request.version(), relayedAt.toEpochMilli(), data, recording);
     }
 
     private void recordSharingLog(long roomId, TimerEvent timerEvent) {
