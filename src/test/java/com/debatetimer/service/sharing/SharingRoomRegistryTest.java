@@ -3,7 +3,10 @@ package com.debatetimer.service.sharing;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertAll;
 
+import com.debatetimer.domain.customize.CustomizeBoxType;
+import com.debatetimer.domain.sharing.TimerEventData;
 import com.debatetimer.domain.sharing.TimerEventType;
+import com.debatetimer.service.sharing.SharingRoomRegistry.SyncSnapshot;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -340,6 +343,73 @@ class SharingRoomRegistryTest {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
+        }
+    }
+
+    @Nested
+    class Snapshot {
+
+        private final TimerEventData data = new TimerEventData(
+                CustomizeBoxType.NORMAL, 0, null, 30L, true, null, null
+        );
+
+        @Test
+        void 보관한_현재_상태를_보관한_시각과_함께_알려준다() {
+            sharingRoomRegistry.saveSnapshot(1L, 100L, data);
+
+            SyncSnapshot snapshot = sharingRoomRegistry.findSnapshot(1L).orElseThrow();
+
+            assertAll(
+                    () -> assertThat(snapshot.data()).isSameAs(data),
+                    () -> assertThat(snapshot.version()).isEqualTo(100L),
+                    () -> assertThat(snapshot.relayedAt()).isEqualTo(clock.instant())
+            );
+        }
+
+        @Test
+        void 보관하지_않은_룸은_현재_상태가_없다() {
+            assertThat(sharingRoomRegistry.findSnapshot(1L)).isEmpty();
+        }
+
+        @Test
+        void 유지_시간_직전까지는_현재_상태를_알려준다() {
+            sharingRoomRegistry.saveSnapshot(1L, 100L, data);
+            clock.advance(SharingRoomRegistry.SNAPSHOT_MAX_AGE.minusMillis(1));
+
+            assertThat(sharingRoomRegistry.findSnapshot(1L)).isPresent();
+        }
+
+        @Test
+        void 유지_시간이_지나면_현재_상태를_알려주지_않는다() {
+            sharingRoomRegistry.saveSnapshot(1L, 100L, data);
+            clock.advance(SharingRoomRegistry.SNAPSHOT_MAX_AGE);
+
+            assertThat(sharingRoomRegistry.findSnapshot(1L)).isEmpty();
+        }
+
+        @Test
+        void 지운_현재_상태는_알려주지_않는다() {
+            sharingRoomRegistry.saveSnapshot(1L, 100L, data);
+
+            sharingRoomRegistry.clearSnapshot(1L);
+
+            assertThat(sharingRoomRegistry.findSnapshot(1L)).isEmpty();
+        }
+
+        @Test
+        void 유지_시간이_지난_현재_상태만_제거한다() {
+            sharingRoomRegistry.saveSnapshot(1L, 100L, data);
+            clock.advance(Duration.ofSeconds(5));
+            sharingRoomRegistry.saveSnapshot(2L, 200L, data);
+            clock.advance(SharingRoomRegistry.SNAPSHOT_MAX_AGE.minusSeconds(1));
+
+            sharingRoomRegistry.removeExpired();
+            clock.advance(Duration.ofSeconds(-5)); // 제거되지 않았다면 다시 유지 시간 안으로 보이는 시점
+
+            assertAll(
+                    () -> assertThat(sharingRoomRegistry.findSnapshot(1L)).isEmpty(),
+                    () -> assertThat(sharingRoomRegistry.findSnapshot(2L)).isPresent()
+            );
         }
     }
 
