@@ -19,12 +19,12 @@ import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 
 /**
- * 다기기 녹음 V2 전용 부품. V1 빈과 섞이지 않도록 S3 클라이언트와 SonioxClient는 빈으로 등록하지 않고 V2 부품 안에 둔다.
- * (SonioxClient를 빈으로 하나 더 만들면 V1 주입이 모호해진다.)
+ * 다기기 녹음 V2 부품. S3 클라이언트와 SonioxClient는 빈으로 등록하지 않고 V2 부품 안에 둔다.
  */
 @Slf4j
 @Configuration
-@EnableConfigurationProperties(RecordingV2Properties.class)
+@EnableConfigurationProperties({RecordingV2Properties.class, SonioxProperties.class,
+        SttAudioStorageProperties.class})
 public class RecordingV2Config {
 
     @Bean
@@ -49,9 +49,14 @@ public class RecordingV2Config {
         return new SpeechTranscriberV2(new SonioxClient(restClientBuilder, v2Properties));
     }
 
+    // 꺼져 있거나 설정이 비어 있으면 S3 클라이언트를 만들지 않고, 오디오도 저장하지 않는다.
     @Nullable
     private S3Client createS3Client(SttAudioStorageProperties properties) {
-        if (!properties.enabled() || !properties.isComplete()) {
+        if (!properties.enabled()) {
+            return null;
+        }
+        if (!properties.isComplete()) {
+            log.warn("STT 오디오 S3 보관이 켜져 있지만 버킷·리전·키 설정이 비어 있어 저장하지 않습니다.");
             return null;
         }
         return S3Client.builder()

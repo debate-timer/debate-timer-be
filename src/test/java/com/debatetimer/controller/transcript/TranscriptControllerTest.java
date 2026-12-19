@@ -8,19 +8,14 @@ import com.debatetimer.controller.BaseControllerTest;
 import com.debatetimer.domain.customize.CustomizeBoxType;
 import com.debatetimer.domain.member.FeatureFlag;
 import com.debatetimer.domain.member.Member;
-import com.debatetimer.dto.transcript.request.TranscriptCreateRequest;
-import com.debatetimer.dto.transcript.request.TranscriptCreateRequest.SegmentRequest;
-import com.debatetimer.dto.transcript.request.TranscriptCreateRequest.UtteranceRequest;
+import com.debatetimer.domain.transcript.Transcript;
 import com.debatetimer.dto.transcript.response.SharedTranscriptResponse;
-import com.debatetimer.dto.transcript.response.TranscriptCreateResponse;
 import com.debatetimer.dto.transcript.response.TranscriptResponse;
 import com.debatetimer.dto.transcript.response.TranscriptShareResponse;
 import com.debatetimer.dto.transcript.response.TranscriptSummaryResponses;
 import com.debatetimer.entity.customize.CustomizeTableEntity;
 import com.debatetimer.event.transcript.TranscriptAnalysisListener;
-import io.restassured.http.ContentType;
 import io.restassured.http.Headers;
-import java.util.List;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -40,67 +35,8 @@ class TranscriptControllerTest extends BaseControllerTest {
         return member;
     }
 
-    private TranscriptCreateResponse createTranscript(Member member, CustomizeTableEntity table) {
-        TranscriptCreateRequest request = new TranscriptCreateRequest(List.of(
-                new SegmentRequest(0, null, List.of(new UtteranceRequest(1_000L, "찬성 입론입니다.")))
-        ));
-        return given()
-                .contentType(ContentType.JSON)
-                .headers(headerGenerator.generateAccessTokenHeader(member))
-                .pathParam("tableId", table.getId())
-                .body(request)
-                .when().post("/api/transcripts/{tableId}")
-                .then().statusCode(201)
-                .extract().as(TranscriptCreateResponse.class);
-    }
-
-    @Nested
-    class CreateTranscript {
-
-        @Test
-        void 속기록을_저장한다() {
-            Member bito = generateTranscriptMember("default@gmail.com");
-            CustomizeTableEntity table = customizeTableEntityGenerator.generate(bito);
-            customizeTimeBoxEntityGenerator.generate(table, CustomizeBoxType.NORMAL, 1);
-
-            TranscriptCreateResponse response = createTranscript(bito, table);
-
-            assertThat(response.id()).isPositive();
-        }
-
-        @Test
-        void 속기록_플래그가_없으면_저장할_수_없다() {
-            Member bito = memberGenerator.generate("default@gmail.com");
-            CustomizeTableEntity table = customizeTableEntityGenerator.generate(bito);
-            customizeTimeBoxEntityGenerator.generate(table, CustomizeBoxType.NORMAL, 1);
-            TranscriptCreateRequest request = new TranscriptCreateRequest(List.of(
-                    new SegmentRequest(0, null, List.of(new UtteranceRequest(1_000L, "찬성 입론입니다.")))
-            ));
-
-            given()
-                    .contentType(ContentType.JSON)
-                    .headers(headerGenerator.generateAccessTokenHeader(bito))
-                    .pathParam("tableId", table.getId())
-                    .body(request)
-                    .when().post("/api/transcripts/{tableId}")
-                    .then().statusCode(403);
-        }
-
-        @Test
-        void 기록된_발언이_없으면_예외가_발생한다() {
-            Member bito = generateTranscriptMember("default@gmail.com");
-            CustomizeTableEntity table = customizeTableEntityGenerator.generate(bito);
-            customizeTimeBoxEntityGenerator.generate(table, CustomizeBoxType.NORMAL, 1);
-            TranscriptCreateRequest request = new TranscriptCreateRequest(List.of());
-
-            given()
-                    .contentType(ContentType.JSON)
-                    .headers(headerGenerator.generateAccessTokenHeader(bito))
-                    .pathParam("tableId", table.getId())
-                    .body(request)
-                    .when().post("/api/transcripts/{tableId}")
-                    .then().statusCode(400);
-        }
+    private Transcript createTranscript(CustomizeTableEntity table) {
+        return transcriptGenerator.generate(table, "찬성 입론입니다.");
     }
 
     @Nested
@@ -111,7 +47,7 @@ class TranscriptControllerTest extends BaseControllerTest {
             Member bito = generateTranscriptMember("default@gmail.com");
             CustomizeTableEntity table = customizeTableEntityGenerator.generate(bito);
             customizeTimeBoxEntityGenerator.generate(table, CustomizeBoxType.NORMAL, 1);
-            long transcriptId = createTranscript(bito, table).id();
+            long transcriptId = createTranscript(table).id();
 
             TranscriptResponse response = given()
                     .headers(headerGenerator.generateAccessTokenHeader(bito))
@@ -132,7 +68,7 @@ class TranscriptControllerTest extends BaseControllerTest {
             Member other = generateTranscriptMember("other@gmail.com");
             CustomizeTableEntity table = customizeTableEntityGenerator.generate(bito);
             customizeTimeBoxEntityGenerator.generate(table, CustomizeBoxType.NORMAL, 1);
-            long transcriptId = createTranscript(bito, table).id();
+            long transcriptId = createTranscript(table).id();
             Headers otherHeaders = headerGenerator.generateAccessTokenHeader(other);
 
             given()
@@ -151,7 +87,7 @@ class TranscriptControllerTest extends BaseControllerTest {
             Member bito = generateTranscriptMember("default@gmail.com");
             CustomizeTableEntity table = customizeTableEntityGenerator.generate(bito);
             customizeTimeBoxEntityGenerator.generate(table, CustomizeBoxType.NORMAL, 1);
-            long transcriptId = createTranscript(bito, table).id();
+            long transcriptId = createTranscript(table).id();
 
             TranscriptSummaryResponses response = given()
                     .headers(headerGenerator.generateAccessTokenHeader(bito))
@@ -202,7 +138,7 @@ class TranscriptControllerTest extends BaseControllerTest {
             Member bito = generateTranscriptMember("default@gmail.com");
             CustomizeTableEntity table = customizeTableEntityGenerator.generate(bito);
             customizeTimeBoxEntityGenerator.generate(table, CustomizeBoxType.NORMAL, 1);
-            long transcriptId = createTranscript(bito, table).id();
+            long transcriptId = createTranscript(table).id();
             String shareToken = share(bito, transcriptId);
 
             SharedTranscriptResponse response = given()
@@ -223,7 +159,7 @@ class TranscriptControllerTest extends BaseControllerTest {
             Member other = generateTranscriptMember("other@gmail.com");
             CustomizeTableEntity table = customizeTableEntityGenerator.generate(bito);
             customizeTimeBoxEntityGenerator.generate(table, CustomizeBoxType.NORMAL, 1);
-            long transcriptId = createTranscript(bito, table).id();
+            long transcriptId = createTranscript(table).id();
 
             given()
                     .headers(headerGenerator.generateAccessTokenHeader(other))
@@ -237,7 +173,7 @@ class TranscriptControllerTest extends BaseControllerTest {
             Member bito = generateTranscriptMember("default@gmail.com");
             CustomizeTableEntity table = customizeTableEntityGenerator.generate(bito);
             customizeTimeBoxEntityGenerator.generate(table, CustomizeBoxType.NORMAL, 1);
-            long transcriptId = createTranscript(bito, table).id();
+            long transcriptId = createTranscript(table).id();
             String shareToken = share(bito, transcriptId);
 
             given()
