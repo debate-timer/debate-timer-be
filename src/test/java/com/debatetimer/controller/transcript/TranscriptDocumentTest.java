@@ -25,11 +25,7 @@ import com.debatetimer.domain.member.FeatureFlag;
 import com.debatetimer.domain.transcript.SttMode;
 import com.debatetimer.domain.transcript.TranscriptLine;
 import com.debatetimer.domain.transcript.TranscriptStatus;
-import com.debatetimer.dto.transcript.request.TranscriptCreateRequest;
-import com.debatetimer.dto.transcript.request.TranscriptCreateRequest.SegmentRequest;
-import com.debatetimer.dto.transcript.request.TranscriptCreateRequest.UtteranceRequest;
 import com.debatetimer.dto.transcript.response.SharedTranscriptResponse;
-import com.debatetimer.dto.transcript.response.TranscriptCreateResponse;
 import com.debatetimer.dto.transcript.response.TranscriptResponse;
 import com.debatetimer.dto.transcript.response.TranscriptShareResponse;
 import com.debatetimer.dto.transcript.response.TranscriptSummaryResponse;
@@ -39,7 +35,6 @@ import com.debatetimer.exception.errorcode.ClientErrorCode;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.restassured.http.ContentType;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Nested;
@@ -73,114 +68,6 @@ public class TranscriptDocumentTest extends BaseDocumentTest {
             return objectMapper.readTree(REPORT_JSON);
         } catch (JsonProcessingException exception) {
             throw new IllegalStateException(exception);
-        }
-    }
-
-    @Nested
-    class CreateTranscript {
-
-        private final RestDocumentationRequest requestDocument = request()
-                .tag(Tag.TRANSCRIPT_API)
-                .summary(featureFlagSummary(FeatureFlag.TRANSCRIPT, "속기록 저장"))
-                .description(featureFlagDescription(FeatureFlag.TRANSCRIPT) + """
-                        토론이 끝난 뒤 타임박스별로 인식한 발언을 모아 속기록으로 저장합니다.
-                        저장 직후 응답하며, AI 문장 보정과 분석 보고서 생성은 서버에서 비동기로 진행됩니다.
-                        진행 상황은 속기록 상세 조회의 `status`, `refining` 으로 확인합니다.
-
-                        - 시간표 이름 · 주제 · 팀 이름은 저장 시점 값을 스냅샷으로 남기므로, 이후 시간표를 수정해도 속기록은 바뀌지 않습니다.
-                        - `sttMode` 를 보내지 않으면 `RPC` 로 저장합니다. (`RPC`: 크롬 실시간 음성 인식, `SONIOX`: 발언 구간 오디오 일괄 전사)
-                        - 발언이 하나도 없으면 `EMPTY_TRANSCRIPT` 로 거절합니다.
-                        """)
-                .requestHeader(
-                        headerWithName(HttpHeaders.AUTHORIZATION).description("액세스 토큰")
-                )
-                .pathParameter(
-                        parameterWithName("tableId").description("속기록을 만들 시간표 ID")
-                )
-                .requestBodyField(
-                        fieldWithPath("segments").type(ARRAY).description("타임박스별 발언 구간 목록"),
-                        fieldWithPath("segments[].timeBoxIndex").type(NUMBER).description("시간표 내 타임박스 순서 (0부터)"),
-                        fieldWithPath("segments[].team").type(STRING).description("자유 토론 타임박스에서 발언한 팀 (PROS, CONS)").optional(),
-                        fieldWithPath("segments[].utterances").type(ARRAY).description("구간에서 인식한 문장 목록"),
-                        fieldWithPath("segments[].utterances[].offsetMs").type(NUMBER).description("구간 시작부터의 경과 시간(ms)"),
-                        fieldWithPath("segments[].utterances[].text").type(STRING).description("문장"),
-                        fieldWithPath("sttMode").type(STRING).description("음성 인식 방식 (RPC, SONIOX). 기본값 RPC").optional()
-                );
-
-        private final RestDocumentationResponse responseDocument = response()
-                .responseBodyField(
-                        fieldWithPath("id").type(NUMBER).description("저장한 속기록 ID")
-                );
-
-        private final TranscriptCreateRequest request = new TranscriptCreateRequest(List.of(
-                new SegmentRequest(0, null, List.of(
-                        new UtteranceRequest(300L, "찬성 측 입론을 시작하겠습니다."),
-                        new UtteranceRequest(4_200L, "AI 음성 기록은 토론 대회의 공정성을 높입니다.")
-                )),
-                new SegmentRequest(2, Stance.CONS, List.of(
-                        new UtteranceRequest(1_000L, "인식 오류가 판정을 왜곡할 수 있습니다.")
-                ))
-        ), SttMode.SONIOX);
-
-        @Test
-        void 속기록_저장_성공() {
-            doReturn(new TranscriptCreateResponse(7L)).when(transcriptService)
-                    .create(eq(5L), eq(EXIST_MEMBER), any());
-
-            var document = document("transcript/post", 201)
-                    .request(requestDocument)
-                    .response(responseDocument)
-                    .build();
-
-            given(document)
-                    .contentType(ContentType.JSON)
-                    .headers(EXIST_MEMBER_HEADER)
-                    .pathParam("tableId", 5L)
-                    .body(request)
-                    .when().post("/api/transcripts/{tableId}")
-                    .then().statusCode(201);
-        }
-
-        @EnumSource(
-                value = ClientErrorCode.class,
-                names = {"TABLE_NOT_FOUND", "EMPTY_TRANSCRIPT"}
-        )
-        @ParameterizedTest
-        void 속기록_저장_실패(ClientErrorCode errorCode) {
-            doThrow(new DTClientErrorException(errorCode)).when(transcriptService)
-                    .create(anyLong(), any(), any());
-
-            var document = document("transcript/post", errorCode)
-                    .request(requestDocument)
-                    .response(ERROR_RESPONSE)
-                    .build();
-
-            given(document)
-                    .contentType(ContentType.JSON)
-                    .headers(EXIST_MEMBER_HEADER)
-                    .pathParam("tableId", 5L)
-                    .body(request)
-                    .when().post("/api/transcripts/{tableId}")
-                    .then().statusCode(errorCode.getStatus().value());
-        }
-
-        @Test
-        void 속기록_저장_권한_없음() {
-            doThrow(new DTClientErrorException(ClientErrorCode.FEATURE_NOT_ALLOWED)).when(authService)
-                    .authorizeFeatureFlag(any(), eq(FeatureFlag.TRANSCRIPT));
-
-            var document = document("transcript/post", ClientErrorCode.FEATURE_NOT_ALLOWED)
-                    .request(requestDocument)
-                    .response(ERROR_RESPONSE)
-                    .build();
-
-            given(document)
-                    .contentType(ContentType.JSON)
-                    .headers(EXIST_MEMBER_HEADER)
-                    .pathParam("tableId", 5L)
-                    .body(request)
-                    .when().post("/api/transcripts/{tableId}")
-                    .then().statusCode(403);
         }
     }
 
