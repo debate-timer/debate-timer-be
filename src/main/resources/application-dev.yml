@@ -5,7 +5,8 @@ server:
 
 spring:
   config:
-    import: dev-secret.yml
+    # 시크릿은 jar 에 넣지 않고, CD 의 deploy job 이 서버에 써 둔 파일에서 읽는다
+    import: file:/home/ubuntu/app/config/dev-secret.yml
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://${secret.datasource.url}:${secret.datasource.port}/${secret.datasource.database}?useUnicode=true&characterEncoding=utf8&allowPublicKeyRetrieval=true&autoReconnect=true&serverTimezone=Asia/Seoul&useLegacyDatetimeCode=false
