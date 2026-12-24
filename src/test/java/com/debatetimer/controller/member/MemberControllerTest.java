@@ -121,6 +121,19 @@ class MemberControllerTest extends BaseControllerTest {
         }
 
         @Test
+        void 타이머_조작부_설정은_레이아웃과_자동_숨김_여부만_응답한다() {
+            Member bito = memberGenerator.generate("bito@gmail.com");
+
+            Map<String, Object> timerControl = given()
+                    .headers(headerGenerator.generateAccessTokenHeader(bito))
+                    .when().get("/api/member/settings")
+                    .then().statusCode(200)
+                    .extract().path("timerControl");
+
+            assertThat(timerControl).containsOnlyKeys("layout", "autoHide");
+        }
+
+        @Test
         void 언어는_클라이언트_언어_코드로_응답한다() {
             Member bito = memberGenerator.generate("bito@gmail.com");
 
@@ -255,7 +268,7 @@ class MemberControllerTest extends BaseControllerTest {
                     .then().statusCode(200)
                     .extract().as(MemberSettingsResponse.class);
 
-            assertThat(response.timerControl()).isEqualTo(new TimerControlResponse(TimerControlLayout.DOCK, true, 3));
+            assertThat(response.timerControl()).isEqualTo(new TimerControlResponse(TimerControlLayout.DOCK, true));
         }
 
         @Test
@@ -289,21 +302,19 @@ class MemberControllerTest extends BaseControllerTest {
             assertThat(errorResponse.message()).isEqualTo(ClientErrorCode.MESSAGE_NOT_READABLE.getMessage());
         }
 
-        @ParameterizedTest
-        @ValueSource(doubles = {0, 6, 3.5})
-        void 지연_시간이_범위를_벗어나거나_정수가_아니면_400_에러를_반환한다(double hideDelay) {
+        @Test
+        void 더_이상_쓰지_않는_지연_시간만_보내면_바꿀_값이_없어_400_에러를_반환한다() {
             Member bito = memberGenerator.generate("bito@gmail.com");
 
             ErrorResponse errorResponse = given()
                     .contentType(ContentType.JSON)
                     .headers(headerGenerator.generateAccessTokenHeader(bito))
-                    .body(Map.of("timerControl", Map.of("hideDelay", hideDelay)))
+                    .body(Map.of("timerControl", Map.of("hideDelay", 3)))
                     .when().patch("/api/member/settings")
                     .then().statusCode(400)
                     .extract().as(ErrorResponse.class);
 
-            assertThat(errorResponse.message())
-                    .isEqualTo(ClientErrorCode.INVALID_TIMER_CONTROL_HIDE_DELAY.getMessage());
+            assertThat(errorResponse.message()).isEqualTo(ClientErrorCode.EMPTY_MEMBER_SETTINGS.getMessage());
         }
 
         @Test

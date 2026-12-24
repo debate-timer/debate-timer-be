@@ -127,13 +127,12 @@ public class MemberDocumentTest extends BaseDocumentTest {
                 fieldWithPath("volume").type(NUMBER).description("음량 (0 ~ 1, 소수점 1자리)"),
                 fieldWithPath("timerControl").type(OBJECT).description("타이머 조작부 설정"),
                 fieldWithPath("timerControl.layout").type(STRING).description("레이아웃 (CLASSIC : 기존 UI / DOCK : 하단 도크 UI)"),
-                fieldWithPath("timerControl.autoHide").type(BOOLEAN).description("도크 자동 숨김 여부"),
-                fieldWithPath("timerControl.hideDelay").type(NUMBER).description("도크 자동 숨김 지연 시간(초, 1 ~ 5 정수)"));
+                fieldWithPath("timerControl.autoHide").type(BOOLEAN).description("도크 자동 숨김 여부"));
 
         @Test
         void 회원_설정_조회_성공() {
             MemberSettingsResponse response = new MemberSettingsResponse(Language.KO_KR, new BigDecimal("0.5"),
-                    new TimerControlResponse(TimerControlLayout.DOCK, false, 3));
+                    new TimerControlResponse(TimerControlLayout.DOCK, false));
             doReturn(response).when(memberService).getSettings(EXIST_MEMBER_ID);
 
             var document = document("member/settings/get", 200)
@@ -171,9 +170,8 @@ public class MemberDocumentTest extends BaseDocumentTest {
                         fieldWithPath("timerControl").type(OBJECT).description("타이머 조작부 설정").optional(),
                         fieldWithPath("timerControl.layout").type(STRING)
                                 .description("레이아웃 (CLASSIC : 기존 UI / DOCK : 하단 도크 UI)").optional(),
-                        fieldWithPath("timerControl.autoHide").type(BOOLEAN).description("도크 자동 숨김 여부").optional(),
-                        fieldWithPath("timerControl.hideDelay").type(NUMBER)
-                                .description("도크 자동 숨김 지연 시간(초, 1 ~ 5 정수)").optional()
+                        fieldWithPath("timerControl.autoHide").type(BOOLEAN)
+                                .description("도크 자동 숨김 여부 (숨김 지연은 5초 고정)").optional()
                 );
 
         private final RestDocumentationResponse responseDocument = response().responseBodyField(
@@ -181,15 +179,14 @@ public class MemberDocumentTest extends BaseDocumentTest {
                 fieldWithPath("volume").type(NUMBER).description("변경 후 음량 (0 ~ 1, 소수점 1자리)"),
                 fieldWithPath("timerControl").type(OBJECT).description("변경 후 타이머 조작부 설정"),
                 fieldWithPath("timerControl.layout").type(STRING).description("변경 후 레이아웃 (CLASSIC / DOCK)"),
-                fieldWithPath("timerControl.autoHide").type(BOOLEAN).description("변경 후 도크 자동 숨김 여부"),
-                fieldWithPath("timerControl.hideDelay").type(NUMBER).description("변경 후 도크 자동 숨김 지연 시간(초)"));
+                fieldWithPath("timerControl.autoHide").type(BOOLEAN).description("변경 후 도크 자동 숨김 여부"));
 
         @Test
         void 회원_설정_수정_성공() {
             MemberSettingsUpdateRequest request = new MemberSettingsUpdateRequest(Language.US_EN, 0.5,
-                    new TimerControlUpdateRequest(TimerControlLayout.DOCK, false, 3.0));
+                    new TimerControlUpdateRequest(TimerControlLayout.DOCK, false));
             MemberSettingsResponse response = new MemberSettingsResponse(Language.US_EN, new BigDecimal("0.5"),
-                    new TimerControlResponse(TimerControlLayout.DOCK, false, 3));
+                    new TimerControlResponse(TimerControlLayout.DOCK, false));
             doReturn(response).when(memberService).updateSettings(EXIST_MEMBER_ID, request);
 
             var document = document("member/settings/patch", 200)
@@ -206,7 +203,7 @@ public class MemberDocumentTest extends BaseDocumentTest {
         }
 
         @EnumSource(value = ClientErrorCode.class, names = {
-                "EMPTY_MEMBER_SETTINGS", "INVALID_MEMBER_VOLUME", "INVALID_TIMER_CONTROL_HIDE_DELAY"
+                "EMPTY_MEMBER_SETTINGS", "INVALID_MEMBER_VOLUME"
         })
         @ParameterizedTest
         void 회원_설정_수정_실패(ClientErrorCode errorCode) {
