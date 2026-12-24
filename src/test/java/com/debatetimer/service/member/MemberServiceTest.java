@@ -103,7 +103,7 @@ class MemberServiceTest extends BaseServiceTest {
         @Test
         void 타이머_조작부_설정을_변경해_저장한다() {
             Member member = memberGenerator.generate("default@gmail.com");
-            TimerControlUpdateRequest timerControl = new TimerControlUpdateRequest(TimerControlLayout.CLASSIC, true, 5.0);
+            TimerControlUpdateRequest timerControl = new TimerControlUpdateRequest(TimerControlLayout.CLASSIC, true);
             MemberSettingsUpdateRequest request = new MemberSettingsUpdateRequest(null, null, timerControl);
 
             memberService.updateSettings(member.getId(), request);
@@ -111,8 +111,7 @@ class MemberServiceTest extends BaseServiceTest {
             TimerControl foundTimerControl = memberRepository.getById(member.getId()).getSettings().getTimerControl();
             assertAll(
                     () -> assertThat(foundTimerControl.getLayout()).isEqualTo(TimerControlLayout.CLASSIC),
-                    () -> assertThat(foundTimerControl.isAutoHide()).isTrue(),
-                    () -> assertThat(foundTimerControl.getHideDelay()).isEqualTo(5)
+                    () -> assertThat(foundTimerControl.isAutoHide()).isTrue()
             );
         }
 
@@ -120,19 +119,19 @@ class MemberServiceTest extends BaseServiceTest {
         void 요청하지_않은_타이머_조작부_설정은_유지한다() {
             Member member = memberGenerator.generate("default@gmail.com");
             memberService.updateSettings(member.getId(), new MemberSettingsUpdateRequest(null, null,
-                    new TimerControlUpdateRequest(TimerControlLayout.CLASSIC, null, null)));
+                    new TimerControlUpdateRequest(TimerControlLayout.CLASSIC, null)));
 
             MemberSettingsResponse response = memberService.updateSettings(member.getId(),
-                    new MemberSettingsUpdateRequest(null, null, new TimerControlUpdateRequest(null, true, null)));
+                    new MemberSettingsUpdateRequest(null, null, new TimerControlUpdateRequest(null, true)));
 
-            assertThat(response.timerControl()).isEqualTo(new TimerControlResponse(TimerControlLayout.CLASSIC, true, 3));
+            assertThat(response.timerControl()).isEqualTo(new TimerControlResponse(TimerControlLayout.CLASSIC, true));
         }
 
         @Test
         void 타이머_조작부_설정이_비어_있고_다른_설정도_없으면_예외를_던진다() {
             Member member = memberGenerator.generate("default@gmail.com");
             MemberSettingsUpdateRequest request = new MemberSettingsUpdateRequest(null, null,
-                    new TimerControlUpdateRequest(null, null, null));
+                    new TimerControlUpdateRequest(null, null));
 
             assertThatThrownBy(() -> memberService.updateSettings(member.getId(), request))
                     .isInstanceOf(DTClientErrorException.class)
