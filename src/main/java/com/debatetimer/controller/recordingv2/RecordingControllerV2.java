@@ -39,7 +39,7 @@ public class RecordingControllerV2 {
     @PostMapping("/api/v2/recordings")
     @ResponseStatus(HttpStatus.CREATED)
     public RecordingSessionCreateResponseV2 createSession(
-            @AuthMember(requires = FeatureFlag.MULTI_DEVICE_RECORDING) Member member,
+            @AuthMember(requires = FeatureFlag.TRANSCRIPT) Member member,
             @RequestBody @Valid RecordingSessionCreateRequestV2 request
     ) {
         return recordingServiceV2.create(member, request);
@@ -48,7 +48,7 @@ public class RecordingControllerV2 {
     @GetMapping("/api/v2/recordings/{sessionKey}")
     @ResponseStatus(HttpStatus.OK)
     public RecordingSessionResponseV2 getSession(
-            @AuthMember(requires = FeatureFlag.MULTI_DEVICE_RECORDING) Member member,
+            @AuthMember(requires = FeatureFlag.TRANSCRIPT) Member member,
             @PathVariable(name = "sessionKey") String sessionKey
     ) {
         return recordingServiceV2.get(member, sessionKey);
@@ -57,7 +57,7 @@ public class RecordingControllerV2 {
     @PostMapping("/api/v2/recordings/{sessionKey}/host-device")
     @ResponseStatus(HttpStatus.CREATED)
     public RecordingDeviceResponseV2 rejoinHost(
-            @AuthMember(requires = FeatureFlag.MULTI_DEVICE_RECORDING) Member member,
+            @AuthMember(requires = FeatureFlag.TRANSCRIPT) Member member,
             @PathVariable(name = "sessionKey") String sessionKey
     ) {
         return recordingServiceV2.rejoinHost(member, sessionKey);
@@ -66,7 +66,7 @@ public class RecordingControllerV2 {
     @PostMapping("/api/v2/recordings/{sessionKey}/finish")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public void finish(
-            @AuthMember(requires = FeatureFlag.MULTI_DEVICE_RECORDING) Member member,
+            @AuthMember(requires = FeatureFlag.TRANSCRIPT) Member member,
             @PathVariable(name = "sessionKey") String sessionKey
     ) {
         recordingServiceV2.finish(member, sessionKey);
@@ -75,7 +75,7 @@ public class RecordingControllerV2 {
     @PostMapping("/api/v2/recordings/{sessionKey}/cancel")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void cancel(
-            @AuthMember(requires = FeatureFlag.MULTI_DEVICE_RECORDING) Member member,
+            @AuthMember(requires = FeatureFlag.TRANSCRIPT) Member member,
             @PathVariable(name = "sessionKey") String sessionKey
     ) {
         recordingServiceV2.cancel(member, sessionKey);

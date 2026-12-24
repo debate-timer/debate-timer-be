@@ -17,7 +17,6 @@ import com.debatetimer.service.organization.OrganizationService;
 import com.debatetimer.service.poll.PollService;
 import com.debatetimer.service.poll.VoteService;
 import com.debatetimer.service.sharing.SharingService;
-import com.debatetimer.service.transcript.SpeechTranscribeService;
 import com.debatetimer.service.transcript.TranscriptService;
 import io.restassured.RestAssured;
 import io.restassured.builder.RequestSpecBuilder;
@@ -80,9 +79,6 @@ public abstract class BaseDocumentTest {
 
     @MockitoBean
     protected OrganizationService organizationService;
-
-    @MockitoBean
-    protected SpeechTranscribeService speechTranscribeService;
 
     @MockitoBean
     protected TranscriptService transcriptService;

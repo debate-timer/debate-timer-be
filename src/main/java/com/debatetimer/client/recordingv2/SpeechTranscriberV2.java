@@ -11,7 +11,7 @@ import org.springframework.lang.Nullable;
 
 /**
  * 고른 후보 오디오 파일을 Soniox로 전사해 문장 단위로 묶는다.
- * V1 동기 전사의 동시 전사 한도를 나눠 쓰지 않도록 V2 전용 SonioxClient 인스턴스를 받는다.
+ * 동시 전사 수를 V2 작업 스레드 수에 맞춘 SonioxClient 인스턴스를 받는다.
  */
 public class SpeechTranscriberV2 {
 

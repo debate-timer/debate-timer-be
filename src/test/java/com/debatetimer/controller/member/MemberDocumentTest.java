@@ -114,8 +114,9 @@ public class MemberDocumentTest extends BaseDocumentTest {
                 .description("""
                         로그인한 회원의 언어 · 음량 · 타이머 조작부 설정을 조회합니다. 접속 · 로그인 시 1회 조회합니다.
                         저장된 설정이 없는 회원은 기본값을 응답합니다. 비회원은 브라우저 저장소를 사용하므로 호출하지 않습니다.
-                        - 신규 회원 기본값 : `ko` 또는 `en`(Accept-Language) / 0.5 / `DOCK`, 자동 숨김 꺼짐, 3초
-                        - 기존 회원 마이그레이션 값 : `timerControl` 만 `CLASSIC`, 자동 숨김 꺼짐, 3초로 채웁니다. 언어 · 음량은 기존 저장값을 유지합니다.
+                        - 신규 회원 기본값 : `ko` 또는 `en`(Accept-Language) / 0.5 / `DOCK`, 자동 숨김 꺼짐
+                        - 기존 회원 마이그레이션 값 : `timerControl` 만 `DOCK`, 자동 숨김 꺼짐으로 채웁니다. 언어 · 음량은 기존 저장값을 유지합니다.
+                        - 도크 자동 숨김 지연은 FE 에서 5초로 고정하므로 응답하지 않습니다.
                         - `timerControl` 과 하위 필드는 `layout` 이 `CLASSIC` 이어도 null 로 응답하지 않습니다.
                         """)
                 .requestHeader(
@@ -127,13 +128,12 @@ public class MemberDocumentTest extends BaseDocumentTest {
                 fieldWithPath("volume").type(NUMBER).description("음량 (0 ~ 1, 소수점 1자리)"),
                 fieldWithPath("timerControl").type(OBJECT).description("타이머 조작부 설정"),
                 fieldWithPath("timerControl.layout").type(STRING).description("레이아웃 (CLASSIC : 기존 UI / DOCK : 하단 도크 UI)"),
-                fieldWithPath("timerControl.autoHide").type(BOOLEAN).description("도크 자동 숨김 여부"),
-                fieldWithPath("timerControl.hideDelay").type(NUMBER).description("도크 자동 숨김 지연 시간(초, 1 ~ 5 정수)"));
+                fieldWithPath("timerControl.autoHide").type(BOOLEAN).description("도크 자동 숨김 여부"));
 
         @Test
         void 회원_설정_조회_성공() {
             MemberSettingsResponse response = new MemberSettingsResponse(Language.KO_KR, new BigDecimal("0.5"),
-                    new TimerControlResponse(TimerControlLayout.DOCK, false, 3));
+                    new TimerControlResponse(TimerControlLayout.DOCK, false));
             doReturn(response).when(memberService).getSettings(EXIST_MEMBER_ID);
 
             var document = document("member/settings/get", 200)
@@ -171,9 +171,8 @@ public class MemberDocumentTest extends BaseDocumentTest {
                         fieldWithPath("timerControl").type(OBJECT).description("타이머 조작부 설정").optional(),
                         fieldWithPath("timerControl.layout").type(STRING)
                                 .description("레이아웃 (CLASSIC : 기존 UI / DOCK : 하단 도크 UI)").optional(),
-                        fieldWithPath("timerControl.autoHide").type(BOOLEAN).description("도크 자동 숨김 여부").optional(),
-                        fieldWithPath("timerControl.hideDelay").type(NUMBER)
-                                .description("도크 자동 숨김 지연 시간(초, 1 ~ 5 정수)").optional()
+                        fieldWithPath("timerControl.autoHide").type(BOOLEAN)
+                                .description("도크 자동 숨김 여부 (숨김 지연은 5초 고정)").optional()
                 );
 
         private final RestDocumentationResponse responseDocument = response().responseBodyField(
@@ -181,15 +180,14 @@ public class MemberDocumentTest extends BaseDocumentTest {
                 fieldWithPath("volume").type(NUMBER).description("변경 후 음량 (0 ~ 1, 소수점 1자리)"),
                 fieldWithPath("timerControl").type(OBJECT).description("변경 후 타이머 조작부 설정"),
                 fieldWithPath("timerControl.layout").type(STRING).description("변경 후 레이아웃 (CLASSIC / DOCK)"),
-                fieldWithPath("timerControl.autoHide").type(BOOLEAN).description("변경 후 도크 자동 숨김 여부"),
-                fieldWithPath("timerControl.hideDelay").type(NUMBER).description("변경 후 도크 자동 숨김 지연 시간(초)"));
+                fieldWithPath("timerControl.autoHide").type(BOOLEAN).description("변경 후 도크 자동 숨김 여부"));
 
         @Test
         void 회원_설정_수정_성공() {
             MemberSettingsUpdateRequest request = new MemberSettingsUpdateRequest(Language.US_EN, 0.5,
-                    new TimerControlUpdateRequest(TimerControlLayout.DOCK, false, 3.0));
+                    new TimerControlUpdateRequest(TimerControlLayout.DOCK, false));
             MemberSettingsResponse response = new MemberSettingsResponse(Language.US_EN, new BigDecimal("0.5"),
-                    new TimerControlResponse(TimerControlLayout.DOCK, false, 3));
+                    new TimerControlResponse(TimerControlLayout.DOCK, false));
             doReturn(response).when(memberService).updateSettings(EXIST_MEMBER_ID, request);
 
             var document = document("member/settings/patch", 200)
@@ -206,7 +204,7 @@ public class MemberDocumentTest extends BaseDocumentTest {
         }
 
         @EnumSource(value = ClientErrorCode.class, names = {
-                "EMPTY_MEMBER_SETTINGS", "INVALID_MEMBER_VOLUME", "INVALID_TIMER_CONTROL_HIDE_DELAY"
+                "EMPTY_MEMBER_SETTINGS", "INVALID_MEMBER_VOLUME"
         })
         @ParameterizedTest
         void 회원_설정_수정_실패(ClientErrorCode errorCode) {
@@ -241,8 +239,7 @@ public class MemberDocumentTest extends BaseDocumentTest {
                         ### 피쳐 플래그
                         | 플래그 | 설명 | 필요한 API |
                         | :---: | --- | --- |
-                        | TRANSCRIPT | 속기록 · 토론 분석 | `POST /api/stt/soniox`, `POST /api/transcripts/{tableId}`, `GET /api/transcripts`, `GET /api/transcripts/{transcriptId}` |
-                        | MULTI_DEVICE_RECORDING | 다기기 녹음 (V2) | `POST /api/v2/recordings`, `GET /api/v2/recordings/{sessionKey}`, `POST /api/v2/recordings/{sessionKey}/host-device`, `POST /api/v2/recordings/{sessionKey}/finish` |
+                        | TRANSCRIPT | 속기록 · 토론 분석 | `GET /api/transcripts`, `GET /api/transcripts/{transcriptId}`, `POST /api/v2/recordings`, `GET /api/v2/recordings/{sessionKey}`, `POST /api/v2/recordings/{sessionKey}/host-device`, `POST /api/v2/recordings/{sessionKey}/finish` |
 
                         플래그는 어드민에서 회원별로 부여 · 회수하므로, 앱 진입이나 로그인 직후처럼 화면을 그리기 전에 다시 조회하는 것을 권장합니다.
                         플래그가 필요한 API 는 Swagger 요약 앞에 `[플래그 이름]` 이 붙어 있고, 플래그 없이 호출하면 `403 FEATURE_NOT_ALLOWED` 를 응답합니다.

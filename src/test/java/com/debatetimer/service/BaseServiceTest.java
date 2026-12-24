@@ -9,6 +9,7 @@ import com.debatetimer.fixture.entity.MemberGenerator;
 import com.debatetimer.fixture.entity.OrganizationEntityGenerator;
 import com.debatetimer.fixture.entity.OrganizationTemplateEntityGenerator;
 import com.debatetimer.fixture.entity.PollEntityGenerator;
+import com.debatetimer.fixture.entity.TranscriptGenerator;
 import com.debatetimer.fixture.entity.VoteEntityGenerator;
 import com.debatetimer.repository.customize.BellRepository;
 import com.debatetimer.repository.customize.CustomizeTableRepository;
@@ -63,6 +64,9 @@ public abstract class BaseServiceTest {
 
     @Autowired
     protected OrganizationEntityGenerator organizationEntityGenerator;
+
+    @Autowired
+    protected TranscriptGenerator transcriptGenerator;
 
     @Autowired
     protected OrganizationTemplateEntityGenerator organizationTemplateEntityGenerator;

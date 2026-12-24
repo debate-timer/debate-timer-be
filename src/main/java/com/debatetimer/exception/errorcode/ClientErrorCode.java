@@ -5,7 +5,6 @@ import com.debatetimer.domain.customize.Bell;
 import com.debatetimer.domain.customize.TableName;
 import com.debatetimer.domain.customize.TeamName;
 import com.debatetimer.domain.member.MemberSettings;
-import com.debatetimer.domain.member.TimerControl;
 import com.debatetimer.domain.organization.OrganizationIcon;
 import com.debatetimer.domain.stats.StatPeriod;
 import com.debatetimer.entity.customize.CustomizeTimeBoxEntity;
@@ -67,7 +66,6 @@ public enum ClientErrorCode implements ResponseErrorCode {
     POLL_NOT_FOUND(HttpStatus.NOT_FOUND, "투표를 찾을 수 없습니다."),
     SHARING_LOG_NOT_FOUND(HttpStatus.NOT_FOUND, "공유 기록을 찾을 수 없습니다."),
     TRANSCRIPT_NOT_FOUND(HttpStatus.NOT_FOUND, "토론 기록을 찾을 수 없습니다."),
-    EMPTY_TRANSCRIPT(HttpStatus.BAD_REQUEST, "기록된 발언이 없습니다."),
     EMPTY_AUDIO(HttpStatus.BAD_REQUEST, "전사할 오디오가 비어 있습니다."),
     STT_TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "음성 인식 요청이 많습니다. 잠시 후 다시 시도해 주세요."),
     RECORDING_V2_DISABLED(HttpStatus.NOT_FOUND, "사용할 수 없는 기능입니다."),
@@ -87,8 +85,6 @@ public enum ClientErrorCode implements ResponseErrorCode {
     EMPTY_MEMBER_SETTINGS(HttpStatus.BAD_REQUEST, "변경할 설정 값이 없습니다"),
     INVALID_MEMBER_VOLUME(HttpStatus.BAD_REQUEST, "음량은 %.0f 이상 %.0f 이하여야 합니다"
             .formatted(MemberSettings.MIN_VOLUME, MemberSettings.MAX_VOLUME)),
-    INVALID_TIMER_CONTROL_HIDE_DELAY(HttpStatus.BAD_REQUEST, "도크 자동 숨김 지연 시간은 %d 이상 %d 이하의 정수여야 합니다"
-            .formatted(TimerControl.MIN_HIDE_DELAY, TimerControl.MAX_HIDE_DELAY)),
     ORGANIZATION_NOT_FOUND(HttpStatus.NOT_FOUND, "해당 단체가 존재하지 않습니다"),
     ORGANIZATION_TEMPLATE_NOT_FOUND(HttpStatus.NOT_FOUND, "해당 단체에 템플릿이 존재하지 않습니다"),
     INVALID_ICON_FILE(HttpStatus.BAD_REQUEST, "아이콘은 PNG, JPEG, WEBP 이미지만 %dMB 이하로 업로드할 수 있습니다"
