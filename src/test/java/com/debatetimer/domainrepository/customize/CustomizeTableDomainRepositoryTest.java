@@ -48,6 +48,25 @@ class CustomizeTableDomainRepositoryTest extends BaseDomainRepositoryTest {
                     () -> assertThat(bellEntities).hasSize(3)
             );
         }
+
+        @Test
+        void 벨은_자신이_속한_시간박스에_순서대로_저장된다() {
+            Member member = memberGenerator.generate("email@email.com");
+            CustomizeTable table = tableGenerator.generate(member);
+            CustomizeTimeBox timeBox1 = timeBoxGenerator.generate(Collections.emptyList(), "첫번째");
+            CustomizeTimeBox timeBox2 = timeBoxGenerator.generate(bellGenerator.generate(2), "두번째");
+
+            CustomizeTable savedTable = customizeTableDomainRepository.save(table, List.of(timeBox1, timeBox2));
+            List<CustomizeTimeBox> foundTimeBoxes = customizeTableDomainRepository.getCustomizeTimeBoxes(
+                    savedTable.getId());
+
+            assertAll(
+                    () -> assertThat(foundTimeBoxes).extracting(CustomizeTimeBox::getSpeechType)
+                            .containsExactly("첫번째", "두번째"),
+                    () -> assertThat(foundTimeBoxes.get(0).getBells()).isEmpty(),
+                    () -> assertThat(foundTimeBoxes.get(1).getBells()).hasSize(2)
+            );
+        }
     }
 
     @Nested
