@@ -1,7 +1,10 @@
 package com.debatetimer.service.member;
 
+import com.debatetimer.domain.customize.CustomizeTable;
+import com.debatetimer.domain.customize.DefaultCustomizeTable;
 import com.debatetimer.domain.member.Language;
 import com.debatetimer.domain.member.Member;
+import com.debatetimer.domainrepository.customize.CustomizeTableDomainRepository;
 import com.debatetimer.domainrepository.member.MemberFeatureFlagDomainRepository;
 import com.debatetimer.dto.member.MemberCreateResponse;
 import com.debatetimer.dto.member.MemberFeatureFlagsResponse;
@@ -24,6 +27,7 @@ public class MemberService {
     private final MemberRepository memberRepository;
     private final CustomizeTableRepository customizeTableRepository;
     private final MemberFeatureFlagDomainRepository memberFeatureFlagDomainRepository;
+    private final CustomizeTableDomainRepository customizeTableDomainRepository;
 
     @Transactional(readOnly = true)
     public TableResponses getTables(long memberId) {
@@ -55,7 +59,15 @@ public class MemberService {
     @Transactional
     public MemberCreateResponse createMember(MemberInfo memberInfo, Language language) {
         Member member = memberRepository.findByEmail(memberInfo.email())
-                .orElseGet(() -> memberRepository.save(memberInfo.toMember(language)));
+                .orElseGet(() -> signUp(memberInfo, language));
         return new MemberCreateResponse(member);
+    }
+
+    // 처음 가입한 회원은 바로 사용할 수 있도록 기본 시간표를 함께 만든다
+    private Member signUp(MemberInfo memberInfo, Language language) {
+        Member member = memberRepository.save(memberInfo.toMember(language));
+        CustomizeTable defaultTable = DefaultCustomizeTable.createTable(member);
+        customizeTableDomainRepository.save(defaultTable, DefaultCustomizeTable.TIME_BOXES);
+        return member;
     }
 }

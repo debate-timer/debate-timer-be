@@ -8,8 +8,11 @@ import com.debatetimer.domain.member.Member;
 import com.debatetimer.entity.customize.BellEntity;
 import com.debatetimer.entity.customize.CustomizeTableEntity;
 import com.debatetimer.entity.customize.CustomizeTimeBoxEntity;
+import com.debatetimer.repository.customize.BellJdbcRepository;
+import com.debatetimer.repository.customize.BellJdbcRepository.TimeBoxBell;
 import com.debatetimer.repository.customize.BellRepository;
 import com.debatetimer.repository.customize.CustomizeTableRepository;
+import com.debatetimer.repository.customize.CustomizeTimeBoxJdbcRepository;
 import com.debatetimer.repository.customize.CustomizeTimeBoxRepository;
 import java.time.LocalDateTime;
 import java.util.Collections;
@@ -33,6 +36,8 @@ public class CustomizeTableDomainRepository {
     private final CustomizeTableRepository tableRepository;
     private final CustomizeTimeBoxRepository timeBoxRepository;
     private final BellRepository bellRepository;
+    private final CustomizeTimeBoxJdbcRepository timeBoxJdbcRepository;
+    private final BellJdbcRepository bellJdbcRepository;
 
     @Transactional
     public CustomizeTable save(CustomizeTable table, List<CustomizeTimeBox> timeBoxes) {
@@ -42,16 +47,16 @@ public class CustomizeTableDomainRepository {
         return savedTableEntity.toDomain();
     }
 
+    // 타임 박스와 벨을 각각 한 번의 배치로 저장해 개수만큼 쿼리가 나가지 않게 한다
     private void saveTimeBoxes(CustomizeTableEntity tableEntity, List<CustomizeTimeBox> timeBoxes) {
-        IntStream.range(0, timeBoxes.size())
-                .forEach(i -> saveTimeBox(tableEntity, timeBoxes.get(i), i + 1));
-    }
-
-    private void saveTimeBox(CustomizeTableEntity tableEntity, CustomizeTimeBox timeBox, int sequence) {
-        CustomizeTimeBoxEntity timeBoxEntity = timeBoxRepository.save(
-                new CustomizeTimeBoxEntity(tableEntity, timeBox, sequence));
-        timeBox.getBells()
-                .forEach(bell -> bellRepository.save(new BellEntity(timeBoxEntity, bell)));
+        List<Long> timeBoxIds = timeBoxJdbcRepository.saveAll(tableEntity.getId(), timeBoxes);
+        List<TimeBoxBell> bells = IntStream.range(0, timeBoxes.size())
+                .boxed()
+                .flatMap(i -> timeBoxes.get(i).getBells()
+                        .stream()
+                        .map(bell -> new TimeBoxBell(timeBoxIds.get(i), bell)))
+                .toList();
+        bellJdbcRepository.saveAll(bells);
     }
 
     @Transactional(readOnly = true)

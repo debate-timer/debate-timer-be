@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertAll;
 
+import com.debatetimer.domain.customize.DefaultCustomizeTable;
 import com.debatetimer.domain.member.Language;
 import com.debatetimer.domain.member.Member;
 import com.debatetimer.domain.member.TimerControl;
@@ -15,10 +16,13 @@ import com.debatetimer.dto.member.MemberSettingsUpdateRequest;
 import com.debatetimer.dto.member.TableResponses;
 import com.debatetimer.dto.member.TimerControlResponse;
 import com.debatetimer.dto.member.TimerControlUpdateRequest;
+import com.debatetimer.entity.customize.BellEntity;
 import com.debatetimer.entity.customize.CustomizeTableEntity;
+import com.debatetimer.entity.customize.CustomizeTimeBoxEntity;
 import com.debatetimer.exception.custom.DTClientErrorException;
 import com.debatetimer.exception.errorcode.ClientErrorCode;
 import com.debatetimer.service.BaseServiceTest;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -43,6 +47,37 @@ class MemberServiceTest extends BaseServiceTest {
                     () -> assertThat(actual.email()).isEqualTo(request.email()),
                     () -> assertThat(foundMember).isPresent()
             );
+        }
+
+        @Test
+        void 신규_회원에게_기본_시간표를_만들어_준다() {
+            MemberInfo request = new MemberInfo("default@gmail.com");
+
+            MemberCreateResponse actual = memberService.createMember(request, Language.KO_KR);
+
+            Member member = memberRepository.getById(actual.id());
+            List<CustomizeTableEntity> tables = customizeTableRepository.findAllByMember(member);
+            List<CustomizeTimeBoxEntity> timeBoxes = customizeTimeBoxRepository.findAllByCustomizeTable(tables.get(0));
+            List<BellEntity> bells = bellRepository.findAllByCustomizeTimeBoxIn(timeBoxes);
+            assertAll(
+                    () -> assertThat(tables).hasSize(1),
+                    () -> assertThat(tables.get(0).getName()).isEqualTo(DefaultCustomizeTable.NAME),
+                    () -> assertThat(timeBoxes).extracting(CustomizeTimeBoxEntity::getSpeechType)
+                            .containsExactly("입론", "입론", "반론", "반론", "자유토론", "최종 발언", "최종 발언"),
+                    () -> assertThat(timeBoxes).extracting(CustomizeTimeBoxEntity::getSequence)
+                            .containsExactly(1, 2, 3, 4, 5, 6, 7),
+                    () -> assertThat(bells).hasSize(6)
+            );
+        }
+
+        @Test
+        void 기존_회원에게는_기본_시간표를_다시_만들지_않는다() {
+            Member existedMember = memberGenerator.generate("default@gmail.com");
+            MemberInfo request = new MemberInfo("default@gmail.com");
+
+            memberService.createMember(request, Language.KO_KR);
+
+            assertThat(customizeTableRepository.findAllByMember(existedMember)).isEmpty();
         }
 
         @Test
