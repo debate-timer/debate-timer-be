@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertAll;
 
+import com.debatetimer.domain.customize.DefaultCustomizeTable;
 import com.debatetimer.domain.member.Language;
 import com.debatetimer.domain.member.Member;
 import com.debatetimer.domain.member.TimerControl;
@@ -15,10 +16,13 @@ import com.debatetimer.dto.member.MemberSettingsUpdateRequest;
 import com.debatetimer.dto.member.TableResponses;
 import com.debatetimer.dto.member.TimerControlResponse;
 import com.debatetimer.dto.member.TimerControlUpdateRequest;
+import com.debatetimer.entity.customize.BellEntity;
 import com.debatetimer.entity.customize.CustomizeTableEntity;
+import com.debatetimer.entity.customize.CustomizeTimeBoxEntity;
 import com.debatetimer.exception.custom.DTClientErrorException;
 import com.debatetimer.exception.errorcode.ClientErrorCode;
 import com.debatetimer.service.BaseServiceTest;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -43,6 +47,37 @@ class MemberServiceTest extends BaseServiceTest {
                     () -> assertThat(actual.email()).isEqualTo(request.email()),
                     () -> assertThat(foundMember).isPresent()
             );
+        }
+
+        @Test
+        void 신규_회원에게_기본_시간표를_만들어_준다() {
+            MemberInfo request = new MemberInfo("default@gmail.com");
+
+            MemberCreateResponse actual = memberService.createMember(request, Language.KO_KR);
+
+            Member member = memberRepository.getById(actual.id());
+            List<CustomizeTableEntity> tables = customizeTableRepository.findAllByMember(member);
+            List<CustomizeTimeBoxEntity> timeBoxes = customizeTimeBoxRepository.findAllByCustomizeTable(tables.get(0));
+            List<BellEntity> bells = bellRepository.findAllByCustomizeTimeBoxIn(timeBoxes);
+            assertAll(
+                    () -> assertThat(tables).hasSize(1),
+                    () -> assertThat(tables.get(0).getName()).isEqualTo(DefaultCustomizeTable.NAME),
+                    () -> assertThat(timeBoxes).extracting(CustomizeTimeBoxEntity::getSpeechType)
+                            .containsExactly("입론", "입론", "반론", "반론", "자유토론", "최종 발언", "최종 발언"),
+                    () -> assertThat(timeBoxes).extracting(CustomizeTimeBoxEntity::getSequence)
+                            .containsExactly(1, 2, 3, 4, 5, 6, 7),
+                    () -> assertThat(bells).hasSize(6)
+            );
+        }
+
+        @Test
+        void 기존_회원에게는_기본_시간표를_다시_만들지_않는다() {
+            Member existedMember = memberGenerator.generate("default@gmail.com");
+            MemberInfo request = new MemberInfo("default@gmail.com");
+
+            memberService.createMember(request, Language.KO_KR);
+
+            assertThat(customizeTableRepository.findAllByMember(existedMember)).isEmpty();
         }
 
         @Test
@@ -103,7 +138,7 @@ class MemberServiceTest extends BaseServiceTest {
         @Test
         void 타이머_조작부_설정을_변경해_저장한다() {
             Member member = memberGenerator.generate("default@gmail.com");
-            TimerControlUpdateRequest timerControl = new TimerControlUpdateRequest(TimerControlLayout.CLASSIC, true, 5.0);
+            TimerControlUpdateRequest timerControl = new TimerControlUpdateRequest(TimerControlLayout.CLASSIC, true);
             MemberSettingsUpdateRequest request = new MemberSettingsUpdateRequest(null, null, timerControl);
 
             memberService.updateSettings(member.getId(), request);
@@ -111,8 +146,7 @@ class MemberServiceTest extends BaseServiceTest {
             TimerControl foundTimerControl = memberRepository.getById(member.getId()).getSettings().getTimerControl();
             assertAll(
                     () -> assertThat(foundTimerControl.getLayout()).isEqualTo(TimerControlLayout.CLASSIC),
-                    () -> assertThat(foundTimerControl.isAutoHide()).isTrue(),
-                    () -> assertThat(foundTimerControl.getHideDelay()).isEqualTo(5)
+                    () -> assertThat(foundTimerControl.isAutoHide()).isTrue()
             );
         }
 
@@ -120,19 +154,19 @@ class MemberServiceTest extends BaseServiceTest {
         void 요청하지_않은_타이머_조작부_설정은_유지한다() {
             Member member = memberGenerator.generate("default@gmail.com");
             memberService.updateSettings(member.getId(), new MemberSettingsUpdateRequest(null, null,
-                    new TimerControlUpdateRequest(TimerControlLayout.CLASSIC, null, null)));
+                    new TimerControlUpdateRequest(TimerControlLayout.CLASSIC, null)));
 
             MemberSettingsResponse response = memberService.updateSettings(member.getId(),
-                    new MemberSettingsUpdateRequest(null, null, new TimerControlUpdateRequest(null, true, null)));
+                    new MemberSettingsUpdateRequest(null, null, new TimerControlUpdateRequest(null, true)));
 
-            assertThat(response.timerControl()).isEqualTo(new TimerControlResponse(TimerControlLayout.CLASSIC, true, 3));
+            assertThat(response.timerControl()).isEqualTo(new TimerControlResponse(TimerControlLayout.CLASSIC, true));
         }
 
         @Test
         void 타이머_조작부_설정이_비어_있고_다른_설정도_없으면_예외를_던진다() {
             Member member = memberGenerator.generate("default@gmail.com");
             MemberSettingsUpdateRequest request = new MemberSettingsUpdateRequest(null, null,
-                    new TimerControlUpdateRequest(null, null, null));
+                    new TimerControlUpdateRequest(null, null));
 
             assertThatThrownBy(() -> memberService.updateSettings(member.getId(), request))
                     .isInstanceOf(DTClientErrorException.class)

@@ -1,5 +1,6 @@
 package com.debatetimer.service.sharing;
 
+import com.debatetimer.domain.sharing.TimerEventData;
 import com.debatetimer.domain.sharing.TimerEventType;
 import jakarta.annotation.Nullable;
 import java.time.Clock;
@@ -19,11 +20,14 @@ public class SharingRoomRegistry {
     static final Duration VERSION_TTL = Duration.ofDays(1);
     static final Duration SYNC_REQUEST_TTL = Duration.ofDays(1);
     static final Duration SYNC_REQUEST_INTERVAL = Duration.ofMillis(500);
+    // 사회자의 상태 공유(5초 간격) 두 번이 지나도록 새 상태가 없으면, 흐른 시간을 짐작해 보여주지 않는다
+    static final Duration SNAPSHOT_MAX_AGE = Duration.ofSeconds(10);
     private static final int ROOM_LOCK_STRIPES = 64;
 
     private final Map<Long, EndedRoom> endedRooms = new ConcurrentHashMap<>();
     private final Map<Long, AcceptedVersion> lastAcceptedVersions = new ConcurrentHashMap<>();
     private final Map<Long, Instant> lastSyncRequestedAt = new ConcurrentHashMap<>();
+    private final Map<Long, SyncSnapshot> lastSnapshots = new ConcurrentHashMap<>();
     private final Object[] roomLocks = createRoomLocks();
     private final Clock clock;
 
@@ -126,6 +130,37 @@ public class SharingRoomRegistry {
     }
 
     /**
+     * 룸에 마지막으로 중계한 현재 상태(SYNC)를 중계한 시각과 함께 보관한다.
+     * 새 청중이 사회자의 응답을 기다리지 않고 바로 화면을 띄울 수 있게 한다.
+     * 중계 응답에 담은 서버 시각과 같은 시각을 받아, 이후 흐른 시간을 같은 기준으로 계산한다.
+     */
+    public void saveSnapshot(long roomId, @Nullable Long version, TimerEventData data, Instant relayedAt) {
+        lastSnapshots.put(roomId, new SyncSnapshot(data, version, relayedAt));
+    }
+
+    /**
+     * 보관 유지 시간 안의 마지막 현재 상태를 알려준다.
+     */
+    public Optional<SyncSnapshot> findSnapshot(long roomId) {
+        SyncSnapshot snapshot = lastSnapshots.get(roomId);
+        if (snapshot == null) {
+            return Optional.empty();
+        }
+        if (isExpired(snapshot.relayedAt().plus(SNAPSHOT_MAX_AGE))) {
+            lastSnapshots.remove(roomId, snapshot);
+            return Optional.empty();
+        }
+        return Optional.of(snapshot);
+    }
+
+    /**
+     * 보관한 현재 상태가 더는 맞지 않을 때(상태가 바뀐 이벤트, 새 사회자) 지운다.
+     */
+    public void clearSnapshot(long roomId) {
+        lastSnapshots.remove(roomId);
+    }
+
+    /**
      * 같은 룸의 작업(버전 수락·룸 상태 변경·중계, 버전 초기화)을 하나씩 실행한다.
      * 인바운드 메시지는 여러 스레드에서 동시에 처리될 수 있어, 낮은 버전의 상태 변경이나 중계가
      * 높은 버전보다 늦게 반영되는 것을 막는다. 룸 수만큼 락이 늘지 않도록 고정 개수의 락을 나눠 쓴다.
@@ -142,6 +177,8 @@ public class SharingRoomRegistry {
                 .removeIf(accepted -> isExpired(accepted.acceptedAt().plus(VERSION_TTL)));
         lastSyncRequestedAt.values()
                 .removeIf(requestedAt -> isExpired(requestedAt.plus(SYNC_REQUEST_TTL)));
+        lastSnapshots.values()
+                .removeIf(snapshot -> isExpired(snapshot.relayedAt().plus(SNAPSHOT_MAX_AGE)));
     }
 
     private void markEnded(long roomId, TimerEventType endEvent) {
@@ -161,6 +198,9 @@ public class SharingRoomRegistry {
     }
 
     private record AcceptedVersion(long version, Instant acceptedAt) {
+    }
+
+    public record SyncSnapshot(TimerEventData data, @Nullable Long version, Instant relayedAt) {
     }
 
     private record EndedRoom(TimerEventType endEvent, Instant expiration) {

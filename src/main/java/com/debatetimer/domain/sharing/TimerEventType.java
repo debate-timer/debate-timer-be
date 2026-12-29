@@ -39,6 +39,14 @@ public enum TimerEventType {
         return this == SYNC;
     }
 
+    /**
+     * 청중 화면의 타이머 상태(진행 여부·남은 시간·순서·발언 팀·종료)를 바꾸는 이벤트인지 판단한다.
+     * 현재 상태를 그대로 알리는 동기화와, 타이머와 무관한 녹음·사회자 부재 알림은 바꾸지 않는다.
+     */
+    public boolean changesTimerState() {
+        return this != SYNC && this != RECORDING_OPENED && this != RECORDING_CLOSED && this != CHAIRMAN_ABSENT;
+    }
+
     public boolean requiresVersion() {
         return this == ABORT || this == RECORDING_OPENED || this == RECORDING_CLOSED;
     }

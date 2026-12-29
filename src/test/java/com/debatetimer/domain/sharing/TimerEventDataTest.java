@@ -210,4 +210,68 @@ class TimerEventDataTest {
                     .doesNotThrowAnyException();
         }
     }
+
+    @Nested
+    class Elapse {
+
+        @Test
+        void 정지_상태면_시간이_흘러도_그대로이다() {
+            TimerEventData timerEventData = new TimerEventData(
+                    CustomizeBoxType.NORMAL, 2, null, 30L, false, null, null
+            );
+
+            assertThat(timerEventData.elapse(5)).isSameAs(timerEventData);
+        }
+
+        @Test
+        void 재생_중인_일반_타이머는_흐른_시간만큼_줄고_음수까지_내려간다() {
+            TimerEventData timerEventData = new TimerEventData(
+                    CustomizeBoxType.NORMAL, 2, null, 3L, true, null, null,
+                    120, null, null
+            );
+
+            TimerEventData elapsed = timerEventData.elapse(5);
+
+            assertAll(
+                    () -> assertThat(elapsed.getRemainingTime()).isEqualTo(-2L),
+                    () -> assertThat(elapsed.getIsRunning()).isTrue(),
+                    () -> assertThat(elapsed.getSequence()).isEqualTo(2),
+                    () -> assertThat(elapsed.getTime()).isEqualTo(120)
+            );
+        }
+
+        @Test
+        void 재생_중인_자유토론_타이머는_현재_팀의_시간만_줄인다() {
+            TimerEventData timerEventData = new TimerEventData(
+                    CustomizeBoxType.TIME_BASED, 1, Stance.PROS, 30L, true, 100L, 90L,
+                    null, 120, 60
+            );
+
+            TimerEventData elapsed = timerEventData.elapse(5);
+
+            assertAll(
+                    () -> assertThat(elapsed.getRemainingTime()).isEqualTo(25L),
+                    () -> assertThat(elapsed.getProsRemainingTime()).isEqualTo(95L),
+                    () -> assertThat(elapsed.getConsRemainingTime()).isEqualTo(90L),
+                    () -> assertThat(elapsed.getCurrentTeam()).isEqualTo(Stance.PROS),
+                    () -> assertThat(elapsed.getTimePerTeam()).isEqualTo(120),
+                    () -> assertThat(elapsed.getTimePerSpeaking()).isEqualTo(60)
+            );
+        }
+
+        @Test
+        void 재생_중인_자유토론_타이머는_0초_아래로_내려가지_않는다() {
+            TimerEventData timerEventData = new TimerEventData(
+                    CustomizeBoxType.TIME_BASED, 1, Stance.CONS, 3L, true, 100L, 2L
+            );
+
+            TimerEventData elapsed = timerEventData.elapse(5);
+
+            assertAll(
+                    () -> assertThat(elapsed.getRemainingTime()).isZero(),
+                    () -> assertThat(elapsed.getConsRemainingTime()).isZero(),
+                    () -> assertThat(elapsed.getProsRemainingTime()).isEqualTo(100L)
+            );
+        }
+    }
 }

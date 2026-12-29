@@ -4,7 +4,7 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Soniox 비동기 전사 설정. 키가 비어 있어도 앱은 뜨고, Soniox 모드 전사 요청만 실패한다.
+ * Soniox 비동기 전사 설정. 키가 비어 있어도 앱은 뜨고, 다기기 녹음의 턴 전사만 실패한다.
  */
 @ConfigurationProperties(prefix = "soniox")
 public record SonioxProperties(
@@ -15,7 +15,7 @@ public record SonioxProperties(
         Duration pollInterval,
         Duration maxWait,
         Duration connectTimeout,
-        // 동시에 진행할 수 있는 전사 수. 전사 한 건이 요청 스레드를 최대 maxWait 동안 잡으므로 제한한다.
+        // 동시에 진행할 수 있는 전사 수. 전사 한 건이 호출 스레드를 최대 maxWait 동안 잡으므로 제한한다.
         Integer maxConcurrent
 ) {
 

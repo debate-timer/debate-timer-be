@@ -48,3 +48,6 @@ out/
 
 ### Uploaded icons (local) ###
 uploads/
+
+### secret (서버의 /home/ubuntu/app/config 에만 둔다)
+*-secret.yml

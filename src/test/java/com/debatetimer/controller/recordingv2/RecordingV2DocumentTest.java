@@ -55,8 +55,8 @@ public class RecordingV2DocumentTest extends BaseDocumentTest {
 
         private final RestDocumentationRequest requestDocument = request()
                 .tag(Tag.RECORDING_V2_API)
-                .summary(featureFlagSummary(FeatureFlag.MULTI_DEVICE_RECORDING, "다기기 녹음 세션 생성"))
-                .description(featureFlagDescription(FeatureFlag.MULTI_DEVICE_RECORDING) + """
+                .summary(featureFlagSummary(FeatureFlag.TRANSCRIPT, "다기기 녹음 세션 생성"))
+                .description(featureFlagDescription(FeatureFlag.TRANSCRIPT) + """
                         사회자가 토론 녹음을 시작할 때 녹음 세션을 엽니다. 사회자 기기는 응답의 deviceToken으로 바로 턴 녹음을 올립니다.
                         joinCode는 청중 기기에 공유 링크·QR로 넘겨 참가에 씁니다. joinCode와 deviceToken은 다시 조회할 수 없습니다.
                         """)
@@ -271,8 +271,8 @@ public class RecordingV2DocumentTest extends BaseDocumentTest {
 
         private final RestDocumentationRequest requestDocument = request()
                 .tag(Tag.RECORDING_V2_API)
-                .summary(featureFlagSummary(FeatureFlag.MULTI_DEVICE_RECORDING, "다기기 녹음 세션 상태 조회"))
-                .description(featureFlagDescription(FeatureFlag.MULTI_DEVICE_RECORDING) + """
+                .summary(featureFlagSummary(FeatureFlag.TRANSCRIPT, "다기기 녹음 세션 상태 조회"))
+                .description(featureFlagDescription(FeatureFlag.TRANSCRIPT) + """
                         사회자가 녹음 세션과 턴별 처리 상태를 조회합니다. 끝낸 뒤 이 API를 폴링하다가 status가 COMPLETED가 되면
                         transcriptId로 기존 속기록 조회 API를 호출합니다. transcriptId는 끝낸 직후(FINISHING)부터 채워지지만,
                         그때 속기록은 발언이 없는 생성 중 상태입니다.
@@ -337,8 +337,8 @@ public class RecordingV2DocumentTest extends BaseDocumentTest {
 
         private final RestDocumentationRequest requestDocument = request()
                 .tag(Tag.RECORDING_V2_API)
-                .summary(featureFlagSummary(FeatureFlag.MULTI_DEVICE_RECORDING, "다기기 녹음 종료"))
-                .description(featureFlagDescription(FeatureFlag.MULTI_DEVICE_RECORDING) + """
+                .summary(featureFlagSummary(FeatureFlag.TRANSCRIPT, "다기기 녹음 종료"))
+                .description(featureFlagDescription(FeatureFlag.TRANSCRIPT) + """
                         사회자가 토론을 끝냅니다. 끝내는 즉시 생성 중(PROCESSING)인 빈 속기록을 만들어 토론 기록 목록에 보이게 합니다.
                         청중 기기의 마지막 턴이 늦게 도착할 수 있어 20초 동안은 업로드를 더 받고,
                         남은 턴 처리가 모두 끝나면 그 속기록에 발언을 채웁니다. 전사된 발언이 없으면 속기록을 실패(FAILED)로 남깁니다.
@@ -369,8 +369,8 @@ public class RecordingV2DocumentTest extends BaseDocumentTest {
 
         private final RestDocumentationRequest requestDocument = request()
                 .tag(Tag.RECORDING_V2_API)
-                .summary(featureFlagSummary(FeatureFlag.MULTI_DEVICE_RECORDING, "다기기 녹음 취소"))
-                .description(featureFlagDescription(FeatureFlag.MULTI_DEVICE_RECORDING) + """
+                .summary(featureFlagSummary(FeatureFlag.TRANSCRIPT, "다기기 녹음 취소"))
+                .description(featureFlagDescription(FeatureFlag.TRANSCRIPT) + """
                         사회자가 녹음을 끄거나 타이머 화면을 떠날 때 세션을 버립니다. 속기록을 만들지 않고,
                         이후 청중 기기의 참가·업로드를 받지 않습니다. 이미 끝냈거나 취소한 세션이면 그대로 204를 응답합니다.
                         """)
@@ -399,8 +399,8 @@ public class RecordingV2DocumentTest extends BaseDocumentTest {
 
         private final RestDocumentationRequest requestDocument = request()
                 .tag(Tag.RECORDING_V2_API)
-                .summary(featureFlagSummary(FeatureFlag.MULTI_DEVICE_RECORDING, "다기기 녹음 사회자 기기 재참가"))
-                .description(featureFlagDescription(FeatureFlag.MULTI_DEVICE_RECORDING) + """
+                .summary(featureFlagSummary(FeatureFlag.TRANSCRIPT, "다기기 녹음 사회자 기기 재참가"))
+                .description(featureFlagDescription(FeatureFlag.TRANSCRIPT) + """
                         사회자 기기가 새로고침이나 서버 재시작으로 업로드 토큰을 잃었을 때 사회자 기기로 다시 참가합니다.
                         """)
                 .requestHeader(

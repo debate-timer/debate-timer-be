@@ -14,10 +14,6 @@ jobs:
       - name: Checkout Branch
         uses: actions/checkout@v4
 
-      - name: Setting dev-secret.yml
-        run: |
-          echo "${{ secrets.DEV_SECRET_TEMP_YML }}" > ./src/main/resources/dev-secret.yml
-
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -45,6 +41,7 @@ jobs:
           name: app-artifact
           path: ./build/libs/app.jar
           if-no-files-found: error
+          retention-days: 1
 
       - name: Upload deploy scripts
         uses: actions/upload-artifact@v4
@@ -69,6 +66,13 @@ jobs:
         with:
           name: deploy-scripts
           path: ~/app/scripts/
+
+      - name: Write dev-secret.yml
+        env:
+          SECRET_YML: ${{ secrets.DEV_SECRET_TEMP_YML }}
+        run: |
+          mkdir -p /home/ubuntu/app/config
+          (umask 077 && printf '%s\n' "$SECRET_YML" > /home/ubuntu/app/config/dev-secret.yml)
 
       - name: Setup log directory
         run: |

@@ -1,15 +1,11 @@
 package com.debatetimer.domain.member;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertAll;
 
-import com.debatetimer.exception.custom.DTClientErrorException;
-import com.debatetimer.exception.errorcode.ClientErrorCode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 class TimerControlTest {
 
@@ -17,14 +13,37 @@ class TimerControlTest {
     class Defaults {
 
         @Test
-        void 기본값은_도크_레이아웃_고정_3초이다() {
+        void 기본값은_도크_레이아웃_고정이다() {
             TimerControl timerControl = TimerControl.defaults();
 
             assertAll(
                     () -> assertThat(timerControl.getLayout()).isEqualTo(TimerControlLayout.DOCK),
-                    () -> assertThat(timerControl.isAutoHide()).isFalse(),
-                    () -> assertThat(timerControl.getHideDelay()).isEqualTo(3)
+                    () -> assertThat(timerControl.isAutoHide()).isFalse()
             );
+        }
+    }
+
+    @Nested
+    class Json {
+
+        private final ObjectMapper objectMapper = new ObjectMapper();
+
+        @Test
+        void 저장된_값에_더_이상_쓰지_않는_hideDelay_가_남아_있어도_읽는다() throws Exception {
+            TimerControl timerControl = objectMapper.readValue(
+                    "{\"layout\": \"CLASSIC\", \"autoHide\": true, \"hideDelay\": 3}", TimerControl.class);
+
+            assertAll(
+                    () -> assertThat(timerControl.getLayout()).isEqualTo(TimerControlLayout.CLASSIC),
+                    () -> assertThat(timerControl.isAutoHide()).isTrue()
+            );
+        }
+
+        @Test
+        void hideDelay_없이_저장한다() throws Exception {
+            String json = objectMapper.writeValueAsString(TimerControl.defaults());
+
+            assertThat(json).isEqualTo("{\"layout\":\"DOCK\",\"autoHide\":false}");
         }
     }
 
@@ -35,40 +54,22 @@ class TimerControlTest {
 
         @Test
         void 모든_값을_변경한다() {
-            TimerControl updated = timerControl.update(new TimerControlUpdate(TimerControlLayout.CLASSIC, true, 5.0));
+            TimerControl updated = timerControl.update(new TimerControlUpdate(TimerControlLayout.CLASSIC, true));
 
             assertAll(
                     () -> assertThat(updated.getLayout()).isEqualTo(TimerControlLayout.CLASSIC),
-                    () -> assertThat(updated.isAutoHide()).isTrue(),
-                    () -> assertThat(updated.getHideDelay()).isEqualTo(5)
+                    () -> assertThat(updated.isAutoHide()).isTrue()
             );
         }
 
         @Test
         void null_인_값은_기존_값을_유지한다() {
-            TimerControl updated = timerControl.update(new TimerControlUpdate(null, true, null));
+            TimerControl updated = timerControl.update(new TimerControlUpdate(null, true));
 
             assertAll(
                     () -> assertThat(updated.getLayout()).isEqualTo(TimerControlLayout.DOCK),
-                    () -> assertThat(updated.isAutoHide()).isTrue(),
-                    () -> assertThat(updated.getHideDelay()).isEqualTo(3)
+                    () -> assertThat(updated.isAutoHide()).isTrue()
             );
-        }
-
-        @ParameterizedTest
-        @ValueSource(doubles = {1.0, 5.0})
-        void 지연_시간은_경계값을_허용한다(double hideDelay) {
-            TimerControl updated = timerControl.update(new TimerControlUpdate(null, null, hideDelay));
-
-            assertThat(updated.getHideDelay()).isEqualTo((int) hideDelay);
-        }
-
-        @ParameterizedTest
-        @ValueSource(doubles = {0.0, 6.0, -1.0, 2.5, 4.9999})
-        void 지연_시간이_범위를_벗어나거나_정수가_아니면_예외를_던진다(double hideDelay) {
-            assertThatThrownBy(() -> timerControl.update(new TimerControlUpdate(null, null, hideDelay)))
-                    .isInstanceOf(DTClientErrorException.class)
-                    .hasMessage(ClientErrorCode.INVALID_TIMER_CONTROL_HIDE_DELAY.getMessage());
         }
     }
 }

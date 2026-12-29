@@ -80,7 +80,7 @@ class MemberSettingsTest {
 
         @Test
         void 타이머_조작부_설정만_변경한다() {
-            TimerControlUpdate timerControlUpdate = new TimerControlUpdate(TimerControlLayout.CLASSIC, true, null);
+            TimerControlUpdate timerControlUpdate = new TimerControlUpdate(TimerControlLayout.CLASSIC, true);
 
             MemberSettings updated = settings.update(null, null, timerControlUpdate);
 
@@ -88,8 +88,7 @@ class MemberSettingsTest {
                     () -> assertThat(updated.getLanguage()).isEqualTo(Language.KO_KR),
                     () -> assertThat(updated.getVolume()).isEqualByComparingTo("0.5"),
                     () -> assertThat(updated.getTimerControl().getLayout()).isEqualTo(TimerControlLayout.CLASSIC),
-                    () -> assertThat(updated.getTimerControl().isAutoHide()).isTrue(),
-                    () -> assertThat(updated.getTimerControl().getHideDelay()).isEqualTo(3)
+                    () -> assertThat(updated.getTimerControl().isAutoHide()).isTrue()
             );
         }
 

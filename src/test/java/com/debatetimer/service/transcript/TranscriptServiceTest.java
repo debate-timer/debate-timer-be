@@ -15,12 +15,9 @@ import com.debatetimer.service.customize.CustomizeService;
 import com.debatetimer.domain.customize.Stance;
 import com.debatetimer.domain.member.Member;
 import com.debatetimer.domain.transcript.SttMode;
+import com.debatetimer.domain.transcript.Transcript;
 import com.debatetimer.domain.transcript.TranscriptStatus;
-import com.debatetimer.dto.transcript.request.TranscriptCreateRequest;
-import com.debatetimer.dto.transcript.request.TranscriptCreateRequest.SegmentRequest;
-import com.debatetimer.dto.transcript.request.TranscriptCreateRequest.UtteranceRequest;
 import com.debatetimer.dto.transcript.response.SharedTranscriptResponse;
-import com.debatetimer.dto.transcript.response.TranscriptCreateResponse;
 import com.debatetimer.dto.transcript.response.TranscriptResponse;
 import com.debatetimer.dto.transcript.response.TranscriptShareResponse;
 import com.debatetimer.dto.transcript.response.TranscriptSummaryResponse;
@@ -50,70 +47,6 @@ class TranscriptServiceTest extends BaseServiceTest {
     @MockitoBean
     private TranscriptAnalysisListener transcriptAnalysisListener;
 
-    private TranscriptCreateRequest requestOf(int timeBoxIndex, String... texts) {
-        List<UtteranceRequest> utterances = java.util.stream.IntStream.range(0, texts.length)
-                .mapToObj(i -> new UtteranceRequest(i * 1_000L, texts[i]))
-                .toList();
-        return new TranscriptCreateRequest(List.of(new SegmentRequest(timeBoxIndex, null, utterances)));
-    }
-
-    @Nested
-    class Create {
-
-        @Test
-        void 시간표_기준으로_화자를_구분해_속기록을_저장한다() {
-            Member member = memberGenerator.generate("email@email.com");
-            CustomizeTableEntity table = customizeTableEntityGenerator.generate(member);
-            customizeTimeBoxEntityGenerator.generate(table, CustomizeBoxType.NORMAL, 1);
-
-            TranscriptCreateResponse created = transcriptService.create(table.getId(), member,
-                    requestOf(0, "안녕하십니까", "찬성 입론입니다"));
-
-            TranscriptResponse found = transcriptService.get(created.id(), member);
-            assertAll(
-                    () -> assertThat(found.lines()).hasSize(2),
-                    () -> assertThat(found.lines().get(0).stance()).isEqualTo(Stance.PROS),
-                    () -> assertThat(found.lines().get(0).speaker()).isEqualTo("콜리"),
-                    () -> assertThat(found.agenda()).isEqualTo(table.getAgenda())
-            );
-        }
-
-        @Test
-        void 요청한_STT_모드를_함께_저장한다() {
-            Member member = memberGenerator.generate("email@email.com");
-            CustomizeTableEntity table = customizeTableEntityGenerator.generate(member);
-            customizeTimeBoxEntityGenerator.generate(table, CustomizeBoxType.NORMAL, 1);
-            List<SegmentRequest> segments = requestOf(0, "발언").segments();
-
-            TranscriptCreateResponse created = transcriptService.create(table.getId(), member,
-                    new TranscriptCreateRequest(segments, SttMode.SONIOX));
-
-            assertThat(transcriptService.get(created.id(), member).sttMode()).isEqualTo(SttMode.SONIOX);
-        }
-
-        @Test
-        void STT_모드가_없으면_RPC_모드로_저장한다() {
-            Member member = memberGenerator.generate("email@email.com");
-            CustomizeTableEntity table = customizeTableEntityGenerator.generate(member);
-            customizeTimeBoxEntityGenerator.generate(table, CustomizeBoxType.NORMAL, 1);
-
-            TranscriptCreateResponse created = transcriptService.create(table.getId(), member, requestOf(0, "발언"));
-
-            assertThat(transcriptService.get(created.id(), member).sttMode()).isEqualTo(SttMode.RPC);
-        }
-
-        @Test
-        void 인식된_발언이_없으면_예외를_던진다() {
-            Member member = memberGenerator.generate("email@email.com");
-            CustomizeTableEntity table = customizeTableEntityGenerator.generate(member);
-            customizeTimeBoxEntityGenerator.generate(table, CustomizeBoxType.NORMAL, 1);
-
-            assertThatThrownBy(() -> transcriptService.create(table.getId(), member, requestOf(0, "  ")))
-                    .isInstanceOf(DTClientErrorException.class)
-                    .hasMessage(ClientErrorCode.EMPTY_TRANSCRIPT.getMessage());
-        }
-    }
-
     @Nested
     class Get {
 
@@ -123,7 +56,7 @@ class TranscriptServiceTest extends BaseServiceTest {
             Member other = memberGenerator.generate("other@email.com");
             CustomizeTableEntity table = customizeTableEntityGenerator.generate(owner);
             customizeTimeBoxEntityGenerator.generate(table, CustomizeBoxType.NORMAL, 1);
-            TranscriptCreateResponse created = transcriptService.create(table.getId(), owner, requestOf(0, "발언"));
+            Transcript created = transcriptGenerator.generate(table, "발언");
 
             assertThatThrownBy(() -> transcriptService.get(created.id(), other))
                     .isInstanceOf(DTClientErrorException.class)
@@ -135,7 +68,7 @@ class TranscriptServiceTest extends BaseServiceTest {
             Member member = memberGenerator.generate("email@email.com");
             CustomizeTableEntity table = customizeTableEntityGenerator.generate(member);
             customizeTimeBoxEntityGenerator.generate(table, CustomizeBoxType.NORMAL, 1);
-            TranscriptCreateResponse created = transcriptService.create(table.getId(), member, requestOf(0, "발언"));
+            Transcript created = transcriptGenerator.generate(table, "발언");
 
             TranscriptResponse found = transcriptService.get(created.id(), member);
 
@@ -152,7 +85,7 @@ class TranscriptServiceTest extends BaseServiceTest {
             Member member = memberGenerator.generate("email@email.com");
             CustomizeTableEntity table = customizeTableEntityGenerator.generate(member);
             customizeTimeBoxEntityGenerator.generate(table, CustomizeBoxType.NORMAL, 1);
-            TranscriptCreateResponse created = transcriptService.create(table.getId(), member, requestOf(0, "발언"));
+            Transcript created = transcriptGenerator.generate(table, "발언");
 
             TranscriptShareResponse shared = transcriptService.share(created.id(), member);
 
@@ -171,7 +104,7 @@ class TranscriptServiceTest extends BaseServiceTest {
             Member other = memberGenerator.generate("other@email.com");
             CustomizeTableEntity table = customizeTableEntityGenerator.generate(owner);
             customizeTimeBoxEntityGenerator.generate(table, CustomizeBoxType.NORMAL, 1);
-            TranscriptCreateResponse created = transcriptService.create(table.getId(), owner, requestOf(0, "발언"));
+            Transcript created = transcriptGenerator.generate(table, "발언");
 
             assertThatThrownBy(() -> transcriptService.share(created.id(), other))
                     .isInstanceOf(DTClientErrorException.class)
@@ -183,7 +116,7 @@ class TranscriptServiceTest extends BaseServiceTest {
             Member member = memberGenerator.generate("email@email.com");
             CustomizeTableEntity table = customizeTableEntityGenerator.generate(member);
             customizeTimeBoxEntityGenerator.generate(table, CustomizeBoxType.NORMAL, 1);
-            TranscriptCreateResponse created = transcriptService.create(table.getId(), member, requestOf(0, "발언"));
+            Transcript created = transcriptGenerator.generate(table, "발언");
             String shareToken = transcriptService.share(created.id(), member).shareToken();
 
             transcriptService.unshare(created.id(), member);
@@ -205,10 +138,9 @@ class TranscriptServiceTest extends BaseServiceTest {
             customizeTimeBoxEntityGenerator.generate(table, CustomizeBoxType.NORMAL, 1);
             CustomizeTableEntity otherTable = customizeTableEntityGenerator.generate(other);
             customizeTimeBoxEntityGenerator.generate(otherTable, CustomizeBoxType.NORMAL, 1);
-            long first = transcriptService.create(table.getId(), member, requestOf(0, "첫 기록")).id();
-            long second = transcriptService.create(table.getId(), member,
-                    new TranscriptCreateRequest(requestOf(0, "둘째 기록").segments(), SttMode.SONIOX)).id();
-            transcriptService.create(otherTable.getId(), other, requestOf(0, "다른 회원 기록"));
+            long first = transcriptGenerator.generate(table, "첫 기록").id();
+            long second = transcriptGenerator.generate(table, "둘째 기록").id();
+            transcriptGenerator.generate(otherTable, "다른 회원 기록");
 
             List<TranscriptSummaryResponse> transcripts = transcriptService.findAll(member).transcripts();
 
@@ -246,7 +178,7 @@ class TranscriptServiceTest extends BaseServiceTest {
             Member member = memberGenerator.generate("email@email.com");
             CustomizeTableEntity table = customizeTableEntityGenerator.generate(member);
             customizeTimeBoxEntityGenerator.generate(table, CustomizeBoxType.NORMAL, 1);
-            long transcriptId = transcriptService.create(table.getId(), member, requestOf(0, "발언")).id();
+            long transcriptId = transcriptGenerator.generate(table, "발언").id();
 
             customizeService.updateTable(renewedTable(), table.getId(), member);
 
@@ -267,7 +199,7 @@ class TranscriptServiceTest extends BaseServiceTest {
             Member member = memberGenerator.generate("email@email.com");
             CustomizeTableEntity table = customizeTableEntityGenerator.generate(member);
             customizeTimeBoxEntityGenerator.generate(table, CustomizeBoxType.NORMAL, 1);
-            long transcriptId = transcriptService.create(table.getId(), member, requestOf(0, "발언")).id();
+            long transcriptId = transcriptGenerator.generate(table, "발언").id();
 
             customizeService.deleteTable(table.getId(), member);
 

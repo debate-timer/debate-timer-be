@@ -15,9 +15,8 @@ class TimerControlUpdateTest {
     @Test
     void 하나라도_값이_있으면_빈_변경이_아니다() {
         assertAll(
-                () -> assertThat(new TimerControlUpdate(TimerControlLayout.CLASSIC, null, null).isEmpty()).isFalse(),
-                () -> assertThat(new TimerControlUpdate(null, false, null).isEmpty()).isFalse(),
-                () -> assertThat(new TimerControlUpdate(null, null, 3.0).isEmpty()).isFalse()
+                () -> assertThat(new TimerControlUpdate(TimerControlLayout.CLASSIC, null).isEmpty()).isFalse(),
+                () -> assertThat(new TimerControlUpdate(null, false).isEmpty()).isFalse()
         );
     }
 }

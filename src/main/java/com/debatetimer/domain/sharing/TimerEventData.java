@@ -118,6 +118,43 @@ public class TimerEventData {
         }
     }
 
+    /**
+     * 재생 중인 타이머에서 주어진 시간(초)이 흐른 뒤의 상태를 구한다.
+     * - 정지 상태면 그대로 둔다.
+     * - 일반 타이머는 초과 시간을 보여주므로 음수까지 줄인다.
+     * - 자유토론 타이머는 현재 팀의 발언 시간과 총 남은 시간만 0까지 줄인다.
+     */
+    public TimerEventData elapse(long elapsedSeconds) {
+        if (!Boolean.TRUE.equals(isRunning) || elapsedSeconds <= 0) {
+            return this;
+        }
+        if (timerType.isNotTimeBased()) {
+            return withRemainingTimes(remainingTime - elapsedSeconds, prosRemainingTime, consRemainingTime);
+        }
+        return withRemainingTimes(
+                Math.max(0, remainingTime - elapsedSeconds),
+                currentTeam == Stance.PROS ? decreaseToZero(prosRemainingTime, elapsedSeconds) : prosRemainingTime,
+                currentTeam == Stance.CONS ? decreaseToZero(consRemainingTime, elapsedSeconds) : consRemainingTime
+        );
+    }
+
+    private TimerEventData withRemainingTimes(
+            long remainingTime,
+            @Nullable Long prosRemainingTime,
+            @Nullable Long consRemainingTime
+    ) {
+        return new TimerEventData(timerType, sequence, currentTeam, remainingTime, isRunning,
+                prosRemainingTime, consRemainingTime, time, timePerTeam, timePerSpeaking);
+    }
+
+    @Nullable
+    private Long decreaseToZero(@Nullable Long time, long elapsedSeconds) {
+        if (time == null) {
+            return null;
+        }
+        return Math.max(0, time - elapsedSeconds);
+    }
+
     public void validateSyncable() {
         if (isRunning == null) {
             throw new DTClientErrorException(ClientErrorCode.INVALID_SYNC_TIMER_EVENT_DATA);

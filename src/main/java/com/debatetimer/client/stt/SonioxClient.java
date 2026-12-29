@@ -11,13 +11,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Semaphore;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.lang.Nullable;
-import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
@@ -28,8 +25,6 @@ import org.springframework.web.client.RestClientException;
  * 파일 업로드 → 전사 생성 → 완료까지 상태 조회 → 토큰 조회 순으로 진행하고, 끝나면 Soniox에 남은 파일과 전사를 지운다.
  */
 @Slf4j
-@Component
-@EnableConfigurationProperties(SonioxProperties.class)
 public class SonioxClient {
 
     private static final String STATUS_COMPLETED = "completed";
@@ -38,10 +33,9 @@ public class SonioxClient {
 
     private final RestClient restClient;
     private final SonioxProperties properties;
-    // 전사는 요청 스레드에서 끝날 때까지 기다리므로, 동시에 진행하는 수를 제한해 다른 API의 스레드를 지킨다.
+    // 전사는 호출한 스레드에서 끝날 때까지 기다리므로, 동시에 진행하는 수를 제한한다.
     private final Semaphore permits;
 
-    @Autowired
     public SonioxClient(RestClient.Builder restClientBuilder, SonioxProperties properties) {
         this(createRestClient(restClientBuilder, properties), properties);
     }

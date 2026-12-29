@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -12,10 +13,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import com.debatetimer.config.sharing.SubscriptionMessageSender;
 import com.debatetimer.domain.customize.CustomizeBoxType;
 import com.debatetimer.domain.sharing.ChairmanNoticeType;
 import com.debatetimer.domain.sharing.TimerEventType;
 import com.debatetimer.dto.sharing.request.ChairmanSharingRequest;
+import com.debatetimer.dto.sharing.request.RecordingJoinRequest;
 import com.debatetimer.dto.sharing.request.SharingRequest;
 import com.debatetimer.dto.sharing.request.TimerEventInfoRequest;
 import com.debatetimer.dto.sharing.response.SharingResponse;
@@ -40,12 +43,15 @@ class SharingServiceTest {
 
     private static final String CHAIRMAN = "tab-a";
     private static final String SIMP_SESSION = "simp-1";
+    private static final String AUDIENCE_SESSION = "audience-simp-1";
+    private static final String AUDIENCE_SUBSCRIPTION = "sub-0";
 
     private MutableClock clock;
     private SharingRoomRegistry sharingRoomRegistry;
     private ChairmanSessionRegistry chairmanSessionRegistry;
     private SharingLogService sharingLogService;
     private SimpMessageSendingOperations messagingTemplate;
+    private SubscriptionMessageSender subscriptionMessageSender;
     private SharingService sharingService;
 
     @BeforeEach
@@ -55,13 +61,21 @@ class SharingServiceTest {
         chairmanSessionRegistry = new ChairmanSessionRegistry(clock);
         messagingTemplate = mock(SimpMessageSendingOperations.class);
         sharingLogService = mock(SharingLogService.class);
-        sharingService = new SharingService(
-                sharingRoomRegistry, chairmanSessionRegistry, sharingLogService, messagingTemplate, clock);
+        subscriptionMessageSender = mock(SubscriptionMessageSender.class);
+        sharingService = new SharingService(sharingRoomRegistry, chairmanSessionRegistry, sharingLogService,
+                messagingTemplate, subscriptionMessageSender, clock);
     }
 
     private List<SharingResponse> sentResponses(int expectedCount) {
         ArgumentCaptor<SharingResponse> captor = ArgumentCaptor.forClass(SharingResponse.class);
         verify(messagingTemplate, times(expectedCount)).convertAndSend(eq("/room/" + ROOM_ID), captor.capture());
+        return captor.getAllValues();
+    }
+
+    private List<SharingResponse> sentSnapshots(int expectedCount) {
+        ArgumentCaptor<SharingResponse> captor = ArgumentCaptor.forClass(SharingResponse.class);
+        verify(subscriptionMessageSender, times(expectedCount))
+                .send(eq(AUDIENCE_SESSION), eq(AUDIENCE_SUBSCRIPTION), eq("/room/" + ROOM_ID), captor.capture());
         return captor.getAllValues();
     }
 
@@ -358,6 +372,221 @@ class SharingServiceTest {
     }
 
     @Nested
+    class JoinAudienceWithSnapshot {
+
+        @BeforeEach
+        void startChairman() {
+            sharingService.startChairman(ROOM_ID, CHAIRMAN, SIMP_SESSION);
+        }
+
+        @Test
+        void 직전_현재_상태가_있으면_흐른_시간을_반영해_새_청중의_구독에만_보내고_사회자에게도_요청한다() {
+            sharingService.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.SYNC, 1L));
+            clock.advance(Duration.ofSeconds(3));
+
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
+
+            SharingResponse snapshot = sentSnapshots(1).get(0);
+            assertAll(
+                    () -> assertThat(sentResponses(1)).hasSize(1),
+                    () -> assertThat(snapshot.eventType()).isEqualTo(TimerEventType.SYNC),
+                    () -> assertThat(snapshot.version()).isEqualTo(1L),
+                    () -> assertThat(snapshot.serverTime()).isEqualTo(clock.millis()),
+                    () -> assertThat(snapshot.data().remainingTime()).isEqualTo(27L),
+                    () -> assertThat(snapshot.data().isRunning()).isTrue(),
+                    () -> assertThat(sentChairmanNotices(1).get(0)).isEqualTo(ChairmanSharingRequest.syncRequest(ROOM_ID))
+            );
+        }
+
+        @Test
+        void 온전히_흐른_초만_남은_시간에서_빼고_서버_시각은_그만큼_지난_시각으로_담는다() {
+            sharingService.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.SYNC, 1L));
+            long relayedAt = clock.millis();
+            clock.advance(Duration.ofMillis(2_900));
+
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
+
+            SharingResponse snapshot = sentSnapshots(1).get(0);
+            assertAll(
+                    () -> assertThat(snapshot.data().remainingTime()).isEqualTo(28L),
+                    () -> assertThat(snapshot.serverTime()).isEqualTo(relayedAt + 2_000L)
+            );
+        }
+
+        @Test
+        void 정지_상태의_현재_상태는_시간이_흘러도_그대로_보낸다() {
+            sharingService.share(ROOM_ID, CHAIRMAN, new SharingRequest(
+                    TimerEventType.SYNC,
+                    1L,
+                    new TimerEventInfoRequest(CustomizeBoxType.NORMAL, null, 0, 30, false, null, null)
+            ));
+            clock.advance(Duration.ofSeconds(3));
+
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
+
+            assertThat(sentSnapshots(1).get(0).data().remainingTime()).isEqualTo(30L);
+        }
+
+        @Test
+        void 현재_상태_뒤에_상태를_바꾸는_이벤트를_중계했으면_보내지_않는다() {
+            sharingService.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.SYNC, 1L));
+            sharingService.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.STOP, 2L));
+
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
+
+            sentSnapshots(0);
+        }
+
+        @Test
+        void 녹음_참여_이벤트는_타이머_상태를_바꾸지_않으므로_현재_상태를_유지한다() {
+            sharingService.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.SYNC, 1L));
+            sharingService.share(ROOM_ID, CHAIRMAN, new SharingRequest(
+                    TimerEventType.RECORDING_OPENED, 2L, null, new RecordingJoinRequest("session-key", "join-code")));
+
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
+
+            assertThat(sentSnapshots(1).get(0).version()).isEqualTo(1L);
+        }
+
+        @Test
+        void 타이머_상태를_바꾸는_이벤트의_중계에_실패해도_이전_현재_상태를_지운다() {
+            sharingService.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.SYNC, 1L));
+            doThrow(new IllegalStateException("broker failure")).when(messagingTemplate).convertAndSend(
+                    eq("/room/" + ROOM_ID),
+                    argThat((SharingResponse response) -> response.eventType() == TimerEventType.STOP)
+            );
+
+            assertThatThrownBy(() -> sharingService.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.STOP, 2L)))
+                    .isInstanceOf(IllegalStateException.class);
+            assertThat(sharingRoomRegistry.findSnapshot(ROOM_ID)).isEmpty();
+        }
+
+        @Test
+        void 현재_상태는_중계_응답의_서버_시각과_같은_시각으로_보관한다() {
+            sharingService.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.SYNC, 1L));
+
+            assertThat(sharingRoomRegistry.findSnapshot(ROOM_ID).orElseThrow().relayedAt().toEpochMilli())
+                    .isEqualTo(sentResponses(1).get(0).serverTime());
+        }
+
+        @Test
+        void 새_사회자가_공유를_시작하면_이전_사회자의_현재_상태를_보내지_않는다() {
+            sharingService.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.SYNC, 1L));
+            sharingService.startChairman(ROOM_ID, "tab-b", "simp-2");
+
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
+
+            sentSnapshots(0);
+        }
+
+        @Test
+        void 유지_시간이_지난_현재_상태는_보내지_않는다() {
+            sharingService.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.SYNC, 1L));
+            clock.advance(SharingRoomRegistry.SNAPSHOT_MAX_AGE);
+
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
+
+            assertAll(
+                    () -> sentSnapshots(0),
+                    () -> assertThat(sentChairmanNotices(1)).hasSize(1)
+            );
+        }
+
+        @Test
+        void 활성_사회자가_없으면_현재_상태_대신_사회자_부재를_알린다() {
+            sharingService.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.SYNC, 1L));
+            sharingService.leave(SIMP_SESSION);
+
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
+
+            assertAll(
+                    () -> sentSnapshots(0),
+                    () -> assertThat(sentResponses(2)).extracting(SharingResponse::eventType)
+                            .containsExactly(TimerEventType.SYNC, TimerEventType.CHAIRMAN_ABSENT)
+            );
+        }
+
+        @Test
+        void 상태_공유_요청_간격_안에_입장한_청중에게도_현재_상태를_보낸다() {
+            sharingService.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.SYNC, 1L));
+
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
+
+            assertAll(
+                    () -> assertThat(sentSnapshots(2)).extracting(SharingResponse::version)
+                            .containsExactly(1L, 1L),
+                    () -> assertThat(sentResponses(1)).hasSize(1),
+                    () -> assertThat(sentChairmanNotices(1)).hasSize(1)
+            );
+        }
+
+        @Test
+        void 현재_상태를_보내지_못해도_사회자에게_상태_공유를_요청한다() {
+            sharingService.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.SYNC, 1L));
+            doThrow(new IllegalStateException("send failure")).when(subscriptionMessageSender)
+                    .send(anyString(), anyString(), anyString(), any());
+
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
+
+            assertThat(sentChairmanNotices(1).get(0)).isEqualTo(ChairmanSharingRequest.syncRequest(ROOM_ID));
+        }
+
+        @Test
+        void 버전이_없는_현재_상태는_도착_순서를_가릴_수_없으므로_보내지_않는다() {
+            sharingService.share(ROOM_ID, CHAIRMAN, new SharingRequest(
+                    TimerEventType.SYNC,
+                    null,
+                    new TimerEventInfoRequest(CustomizeBoxType.NORMAL, null, 0, 30, true, null, null)
+            ));
+
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
+
+            assertAll(
+                    () -> sentSnapshots(0),
+                    () -> assertThat(sentChairmanNotices(1)).hasSize(1)
+            );
+        }
+
+        @Test
+        void 사회자_확인_뒤_보내기_전에_사회자_연결이_끊기면_현재_상태를_보내지_않는다() {
+            ChairmanSessionRegistry releasingRegistry = new ChairmanSessionRegistry(clock) {
+                private boolean released;
+
+                @Override
+                public synchronized boolean hasActiveChairman(long roomId) {
+                    boolean active = super.hasActiveChairman(roomId);
+                    if (active && !released) {
+                        released = true;
+                        release(SIMP_SESSION); // 입장 처리의 첫 확인 직후 사회자 연결이 끊긴 상황
+                    }
+                    return active;
+                }
+            };
+            SharingService service = new SharingService(sharingRoomRegistry, releasingRegistry, sharingLogService,
+                    messagingTemplate, subscriptionMessageSender, clock);
+            service.startChairman(ROOM_ID, CHAIRMAN, SIMP_SESSION);
+            service.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.SYNC, 1L));
+
+            service.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
+
+            sentSnapshots(0);
+        }
+
+        @Test
+        void 구독_식별자를_알_수_없으면_현재_상태를_보내지_않고_사회자에게만_요청한다() {
+            sharingService.share(ROOM_ID, CHAIRMAN, normalEvent(TimerEventType.SYNC, 1L));
+
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, null);
+
+            assertAll(
+                    () -> verify(subscriptionMessageSender, never()).send(any(), any(), any(), any()),
+                    () -> assertThat(sentChairmanNotices(1)).hasSize(1)
+            );
+        }
+    }
+
+    @Nested
     class JoinAudience {
 
         @Test
@@ -365,7 +594,7 @@ class SharingServiceTest {
             sharingService.startChairman(ROOM_ID, CHAIRMAN, SIMP_SESSION);
             sharingRoomRegistry.markFinished(ROOM_ID);
 
-            sharingService.joinAudience(ROOM_ID);
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
 
             assertThat(sentResponses(1).get(0).eventType()).isEqualTo(TimerEventType.FINISHED);
         }
@@ -375,7 +604,7 @@ class SharingServiceTest {
             sharingService.startChairman(ROOM_ID, CHAIRMAN, SIMP_SESSION);
             sharingRoomRegistry.markAborted(ROOM_ID);
 
-            sharingService.joinAudience(ROOM_ID);
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
 
             SharingResponse response = sentResponses(1).get(0);
             assertAll(
@@ -392,7 +621,7 @@ class SharingServiceTest {
             sharingService.leave(SIMP_SESSION);
             clock.advance(SharingRoomRegistry.FINISHED_TTL.minusSeconds(1));
 
-            sharingService.joinAudience(ROOM_ID);
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
 
             assertThat(sentResponses(2)).extracting(SharingResponse::eventType)
                     .containsExactly(TimerEventType.ABORT, TimerEventType.ABORT);
@@ -405,7 +634,7 @@ class SharingServiceTest {
             sharingService.leave(SIMP_SESSION);
             clock.advance(SharingRoomRegistry.FINISHED_TTL);
 
-            sharingService.joinAudience(ROOM_ID);
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
 
             assertThat(sentResponses(1).get(0).eventType()).isEqualTo(TimerEventType.CHAIRMAN_ABSENT);
         }
@@ -417,14 +646,14 @@ class SharingServiceTest {
             sharingService.leave(SIMP_SESSION);
             clock.advance(SharingRoomRegistry.FINISHED_TTL);
 
-            sharingService.joinAudience(ROOM_ID);
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
 
             assertThat(sentResponses(1).get(0).eventType()).isEqualTo(TimerEventType.CHAIRMAN_ABSENT);
         }
 
         @Test
         void 활성_사회자가_없으면_청중에게_사회자_부재를_알린다() {
-            sharingService.joinAudience(ROOM_ID);
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
 
             SharingResponse response = sentResponses(1).get(0);
             assertAll(
@@ -439,7 +668,7 @@ class SharingServiceTest {
             sharingService.startChairman(ROOM_ID, CHAIRMAN, SIMP_SESSION);
             sharingService.leave(SIMP_SESSION);
 
-            sharingService.joinAudience(ROOM_ID);
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
 
             assertThat(sentResponses(1).get(0).eventType()).isEqualTo(TimerEventType.CHAIRMAN_ABSENT);
         }
@@ -448,7 +677,7 @@ class SharingServiceTest {
         void 활성_사회자가_있으면_사회자에게_상태_공유를_요청한다() {
             sharingService.startChairman(ROOM_ID, CHAIRMAN, SIMP_SESSION);
 
-            sharingService.joinAudience(ROOM_ID);
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
 
             ChairmanSharingRequest notice = sentChairmanNotices(1).get(0);
             assertAll(
@@ -462,9 +691,9 @@ class SharingServiceTest {
         void 최소_간격_안에_다시_입장하면_상태_공유를_요청하지_않는다() {
             sharingService.startChairman(ROOM_ID, CHAIRMAN, SIMP_SESSION);
 
-            sharingService.joinAudience(ROOM_ID);
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
             clock.advance(SharingRoomRegistry.SYNC_REQUEST_INTERVAL.minusMillis(1));
-            sharingService.joinAudience(ROOM_ID);
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
 
             assertThat(sentChairmanNotices(1)).hasSize(1);
         }
@@ -473,9 +702,9 @@ class SharingServiceTest {
         void 최소_간격이_지난_뒤_입장하면_상태_공유를_다시_요청한다() {
             sharingService.startChairman(ROOM_ID, CHAIRMAN, SIMP_SESSION);
 
-            sharingService.joinAudience(ROOM_ID);
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
             clock.advance(SharingRoomRegistry.SYNC_REQUEST_INTERVAL);
-            sharingService.joinAudience(ROOM_ID);
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
 
             assertThat(sentChairmanNotices(2))
                     .allMatch(notice -> notice.type() == ChairmanNoticeType.SYNC_REQUEST);
@@ -574,7 +803,7 @@ class SharingServiceTest {
         void 청중이_입장하면_청중_수를_기록한다() {
             sharingService.startChairman(ROOM_ID, CHAIRMAN, SIMP_SESSION);
 
-            sharingService.joinAudience(ROOM_ID);
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
 
             verify(sharingLogService).joinAudience(ROOM_ID);
         }
@@ -583,7 +812,7 @@ class SharingServiceTest {
         void 종료된_룸에_입장한_청중은_기록하지_않는다() {
             sharingRoomRegistry.markFinished(ROOM_ID);
 
-            sharingService.joinAudience(ROOM_ID);
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
 
             verify(sharingLogService, never()).joinAudience(ROOM_ID);
         }
@@ -592,7 +821,7 @@ class SharingServiceTest {
         void 중단된_룸에_입장한_청중은_기록하지_않는다() {
             sharingRoomRegistry.markAborted(ROOM_ID);
 
-            sharingService.joinAudience(ROOM_ID);
+            sharingService.joinAudience(ROOM_ID, AUDIENCE_SESSION, AUDIENCE_SUBSCRIPTION);
 
             verify(sharingLogService, never()).joinAudience(ROOM_ID);
         }
